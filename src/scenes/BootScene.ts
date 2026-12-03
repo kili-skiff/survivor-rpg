@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { GROUND_TEXTURES } from '../config/ground';
+import { DECOR_ATLAS, GROUND_PATCHES } from '../config/decor';
 import { LANTERN_LOOKS } from '../config/merchant';
 import { CHARACTER_SPRITES, dieAnim, SHEET, walkAnim, type Facing } from '../config/sprites';
 import { VILLAGE_ASSETS, VILLAGER_SPRITES } from '../config/village';
@@ -26,6 +27,9 @@ export class BootScene extends Phaser.Scene {
     });
     // Ground tiles for fights. A biome without its tile falls back to the grey placeholder ground.
     for (const ground of Object.values(GROUND_TEXTURES)) this.load.image(ground.key, ground.path);
+    // Details and soft patches over the ground; fights work without them (e.g. in the single-file build).
+    this.load.atlas(DECOR_ATLAS.key, DECOR_ATLAS.image, DECOR_ATLAS.data);
+    this.load.image(GROUND_PATCHES.key, GROUND_PATCHES.path);
     // Animated characters for fights. Missing sheets fall back to the placeholder graphics below.
     for (const sprite of Object.values(CHARACTER_SPRITES)) {
       this.load.spritesheet(sprite.key, sprite.path, {
@@ -101,7 +105,7 @@ export class BootScene extends Phaser.Scene {
       if (this.textures.exists(ground.key))
         this.textures.get(ground.key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
-    for (const key of [TILESET.key, VILLAGE_ASSETS.tiles.key, VILLAGE_ASSETS.props.key]) {
+    for (const key of [TILESET.key, VILLAGE_ASSETS.tiles.key, VILLAGE_ASSETS.props.key, DECOR_ATLAS.key]) {
       if (this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
     const g = this.add.graphics();

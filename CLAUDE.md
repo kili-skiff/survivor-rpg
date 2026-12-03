@@ -40,6 +40,7 @@ The world, story and in-game terms (Embers, the Nest, watchfires) are in [docs/l
   `autopilotDirection`; for measuring how hard a ring is),
   a damage meter on the right in every fight (damage per second, kills per minute, total, a bar per weapon and
   modifier effect; tap to fold it; `dev/DevDamageBox.ts`),
+  `?dev&nodecor` in the URL (plain fight ground without details and patches, to compare the frame rate),
   and a readout that is always visible: FPS (average, worst frame of the last half second; lights up below 50 FPS),
   living enemies, kills per minute (last 30 s) and the spawn director's phase with its pressure; "copy stats" (village, fight panel, result screen: the last expedition as text to paste into a chat, with date, balance numbers and per fight the time, level-ups, enemies, health lost, close calls, chests, damage shares and build; `dev/expeditionStats.ts`, kept under its own device key, not in the save); "reset save" in the
   village (second tap confirms; device settings stay; shown to everyone while `SHOW_RESET_BUTTON` in
@@ -62,14 +63,14 @@ src/
   logic/     Pure game logic (NO Phaser, tested): stats, XP, upgrades, spawning, segments, save data,
              hex math, seeded RNG, world generation, world progress, expeditions and journeys, footsteps,
              potions (brewing, belt, buffs), lantern pendulum physics, the death and rebirth timelines (`deathSequence`, `rebirth`) and the greeting when you wake up, merchant (embers, lanterns, recipes), the Hearth (ember upgrades), ring difficulty, horde steering and enemy behaviours (swarm, behaviors), the spawn director (waves, breathers, rings and walls), chests,
-             quests, deeds, device settings, fog noise, the walkable village (station zones, finding a way
+             quests, deeds, device settings, fog noise, the scatter of ground details (`decor`), the walkable village (station zones, finding a way
              around houses), the touch stick
   entities/  Pooled Phaser objects (Enemy, Projectile, Pickup)
   input/     InputState: one input layer for touch, keyboard, later gamepads
   systems/   Gameplay behaviour, one job per file:
     weapons/   one class per weapon + factory in index.ts
     skills/    active skills (e.g. Frost Nova)
-    PlayerController, PlayerHealthBar (small bar under the player's feet), LanternSystem (the carried lantern, also its going out and lighting again), RebirthFx (the burst of fire in the Nest when the watchman wakes up), EnemySystem, PickupSystem, HerbSystem, PotionSystem, LightingSystem,
+    PlayerController, PlayerHealthBar (small bar under the player's feet), LanternSystem (the carried lantern, also its going out and lighting again), RebirthFx (the burst of fire in the Nest when the watchman wakes up), GroundDecor (plants, stones and bones scattered over the fight ground, placed by `logic/decor.ts`), EnemySystem, PickupSystem, HerbSystem, PotionSystem, LightingSystem,
     DamageNumbers, VillageAmbience (sparks, smoke, bats and fog in the walkable village)
   panels/    Village panels (CauldronPanel, MerchantPanel, DeedsPanel, ArmoryPanel, HearthPanel, DialoguePanel): drawn on top of any scene,
              logic lives in logic/
@@ -83,7 +84,7 @@ src/
 public/assets/  Art files served as they are (tiles/ for the world map, sprites/ for fight characters,
                 ground/ for the fight ground, one seamless tile per biome, village/ for the walkable village)
 scripts/lpc/    Builds the character sheets (fighters and villagers) from LPC layers (Python + Pillow; see the script's header)
-scripts/ground/ Generates the ground tiles (Python + Pillow + numpy; our own art, replaceable)
+scripts/ground/ Generates the ground tiles, the scattered details (`decor.png` atlas) and the soft patches over the ground (Python + Pillow + numpy; our own art, replaceable)
 scripts/village/ Builds the walkable village from LPC packs: map (Tiled JSON), ground tiles, props atlas
                 (Python + Pillow; see the script's header); the art is a first sketch, to be replaced
 ```
@@ -213,6 +214,7 @@ weapon, ores and the blacksmith.
 
 ### Later
 
+- [x] Fight ground details: 30 plants, stones, bones and more in 3 variants each per biome (`scripts/ground/build_decor.py`, atlas `decor.png`), scattered by seed per chunk of ground so a hex looks the same every time (`logic/decor.ts`, `config/decor.ts`, `systems/GroundDecor.ts`, pooled), and soft dark and light patches over the tiles that hide the repeat. Flat details only, no collision; tall things (bushes, trees) with depth sorting may follow
 - [ ] Richer expedition panel on the map: health bar and the collected weapons, items and skills
 - [ ] Walkable village: house, garden, cauldron, merchant, blacksmith as places to walk to. Built so far: a first
       village from LPC art (prototype houses, to be replaced; `scripts/village/`), walking with keys or the touch

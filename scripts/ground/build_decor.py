@@ -8,9 +8,11 @@ mistaken for pickups, herbs or enemies, so there is no bright blue, orange or re
 outline and a small shadow below it (flat details like puddles and cracks get none).
 
 Output (read by BootScene through config/decor.ts):
-  public/assets/ground/decor.png   one atlas with every frame, padded so nearest-neighbour scaling never bleeds
-  public/assets/ground/decor.json  Phaser atlas data; frame names are "<biome>-<detail>-<variant>"
-Replace both files (and keep the frame names) to give the details other art later. Needs Pillow and numpy.
+  public/assets/ground/decor.png    one atlas with every frame, padded so nearest-neighbour scaling never bleeds
+  public/assets/ground/decor.json   Phaser atlas data; frame names are "<biome>-<detail>-<variant>"
+  public/assets/ground/patches.png  a seamless 512 px overlay of large soft dark and light patches: it breaks up
+                                    the repeating look of the ground tiles
+Replace these files (and keep the frame names) to give the details other art later. Needs Pillow and numpy.
 """
 
 import json
@@ -431,6 +433,29 @@ def pack(groups: dict[str, list[Sprite]]) -> tuple[Image.Image, dict]:
     return atlas, data
 
 
+def patches(size: int = 512, seed: int = 91) -> Image.Image:
+    """Large soft patches, seamless: dark ones (black, up to ~1/3 opaque) and a few faint light ones."""
+    rng = np.random.default_rng(seed)
+
+    def noise(cells: int) -> np.ndarray:
+        grid = rng.random((cells, cells))
+        t = np.arange(size) * cells / size
+        i0 = np.floor(t).astype(int) % cells
+        i1 = (i0 + 1) % cells
+        f = t - np.floor(t)
+        f = f * f * (3 - 2 * f)
+        rows = grid[i0] * (1 - f)[:, None] + grid[i1] * f[:, None]
+        return rows[:, i0] * (1 - f)[None, :] + rows[:, i1] * f[None, :]
+
+    n = 0.5 * noise(3) + 0.3 * noise(6) + 0.2 * noise(12)
+    n = (n - n.min()) / (n.max() - n.min())
+    dark = np.clip((0.42 - n) / 0.25, 0, 1) * 0.34
+    light = np.clip((n - 0.62) / 0.25, 0, 1) * 0.07
+    rgb = np.where((dark > 0)[:, :, None], np.array([0, 0, 0]), np.array([232, 230, 205]))
+    alpha = np.clip((dark + light) * 255, 0, 255)
+    return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
+
+
 if __name__ == "__main__":
     random.seed(1)
     atlas, data = pack(build_all())
@@ -438,3 +463,5 @@ if __name__ == "__main__":
     atlas.save(OUT / "decor.png", optimize=True)
     (OUT / "decor.json").write_text(json.dumps(data, indent=1) + "\n")
     print("wrote", OUT / "decor.png", atlas.size, f"{len(data['frames'])} frames")
+    patches().save(OUT / "patches.png", optimize=True)
+    print("wrote", OUT / "patches.png")

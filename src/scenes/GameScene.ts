@@ -78,6 +78,8 @@ import { EnemySystem } from '../systems/EnemySystem';
 import { PickupSystem } from '../systems/PickupSystem';
 import { PlayerController } from '../systems/PlayerController';
 import { PlayerHealthBar } from '../systems/PlayerHealthBar';
+import { GroundDecor } from '../systems/GroundDecor';
+import { DECOR_ATLAS, GROUND_PATCHES } from '../config/decor';
 import { PotionSystem } from '../systems/PotionSystem';
 import { visionRange } from '../logic/vision';
 import { LanternSystem } from '../systems/LanternSystem';
@@ -100,7 +102,7 @@ import {
   stepRing,
   type ArenaState,
 } from '../dev/arenaLogic'; // DEV:
-import { isDevMode } from '../dev/devMode'; // DEV:
+import { devNoDecor, isDevMode } from '../dev/devMode'; // DEV:
 import { FightRecorder } from '../dev/expeditionStats'; // DEV:
 import {
   beginFight,
@@ -191,6 +193,10 @@ export class GameScene extends Phaser.Scene {
   private ctx!: CombatContext;
   private player!: PlayerController;
   private healthBar!: PlayerHealthBar;
+  /** Soft dark and light patches over the ground tile; null without a biome's ground */
+  private patches: Phaser.GameObjects.TileSprite | null = null;
+  /** Plants, stones and bones on the ground; null without a biome's ground */
+  private decor: GroundDecor | null = null;
   private enemies!: EnemySystem;
   private pickups!: PickupSystem;
   private numbers!: DamageNumbers;
@@ -297,6 +303,9 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor(COLORS.bg);
     this.ground = this.add.tileSprite(0, 0, 64, 64, 'ground').setOrigin(0, 0).setDepth(-10);
+    this.patches = null;
+    this.decor?.destroy();
+    this.decor = null;
 
     const now = () => this.clock;
     this.numbers = new DamageNumbers(this, now);
@@ -362,6 +371,22 @@ export class GameScene extends Phaser.Scene {
       this.ground.setTexture(groundTile.key).clearTint();
     } else {
       this.ground.setTexture('ground').setTint(segment.groundTint);
+    }
+    // Soft patches and scattered details break up the repeating tile (only on a biome's own ground).
+    if (groundTile && this.textures.exists(groundTile.key) && !devNoDecor()) {
+      // DEV: ?nodecor leaves the plain tile
+      if (this.textures.exists(GROUND_PATCHES.key)) {
+        this.textures.get(GROUND_PATCHES.key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        this.patches = this.add
+          .tileSprite(0, 0, 64, 64, GROUND_PATCHES.key)
+          .setOrigin(0, 0)
+          .setDepth(-9.5)
+          .setTileScale(GROUND_PATCHES.scale)
+          .setAlpha(GROUND_PATCHES.alpha);
+      }
+      if (segment.biome && this.textures.exists(DECOR_ATLAS.key)) {
+        this.decor = new GroundDecor(this, segment.biome, this.hexKey ?? 'arena');
+      }
     }
 
     // On an expedition the character keeps its build from the previous hex.
@@ -445,7 +470,12 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
     this.onResize();
     this.scale.on('resize', this.onResize, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this.onResize, this));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.onResize, this);
+      this.decor?.destroy();
+      this.decor = null;
+      this.patches = null;
+    });
 
     this.scene.launch('UI');
   }
@@ -1148,6 +1178,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies.viewW = this.viewW;
     this.enemies.viewH = this.viewH;
     this.ground.setSize(this.viewW + GROUND_TILE * 2, this.viewH + GROUND_TILE * 2);
+    this.patches?.setSize(this.viewW + GROUND_TILE * 2, this.viewH + GROUND_TILE * 2);
     this.lighting.resize(this.viewW, this.viewH);
   }
 
@@ -1156,6 +1187,9 @@ export class GameScene extends Phaser.Scene {
     const x = Math.floor((this.player.x - this.viewW / 2) / GROUND_TILE) * GROUND_TILE - GROUND_TILE;
     const y = Math.floor((this.player.y - this.viewH / 2) / GROUND_TILE) * GROUND_TILE - GROUND_TILE;
     this.ground.setPosition(x, y);
+    // The patches are scaled, so their texture is shifted to stay fixed in the world while the sprite follows.
+    this.patches?.setPosition(x, y).setTilePosition(x / GROUND_PATCHES.scale, y / GROUND_PATCHES.scale);
+    this.decor?.update(this.player.x, this.player.y, this.viewW, this.viewH);
   }
 
   // ---------------------------------------------------------------- Events from the systems

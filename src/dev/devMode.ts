@@ -26,6 +26,16 @@ function urlHasDevFlag(): boolean {
   }
 }
 
+/** With `?dev&nodecor` in the URL the fight ground has no details and no patches: to compare the frame rate. */
+export function devNoDecor(): boolean {
+  if (!isDevMode()) return false;
+  try {
+    return new URLSearchParams(window.location.search).has('nodecor');
+  } catch {
+    return false;
+  }
+}
+
 /** Look of all dev buttons: purple, so they are never mistaken for game UI. */
 export function devButtonStyle(u: number, active = false) {
   return {
