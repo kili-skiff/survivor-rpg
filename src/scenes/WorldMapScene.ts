@@ -37,8 +37,10 @@ import { describeEarned, earnDeeds } from '../logic/deeds';
 import { hearthBonus } from '../logic/hearth';
 import { computePlayerStats } from '../logic/stats';
 import {
+  blockedBecause,
   isAtHome,
   isCleared,
+  isDeadEnd,
   isDiscovered,
   isLit,
   isUsedUp,
@@ -52,6 +54,8 @@ import { REWARDS } from '../config/rewards';
 import { rewardLabel } from '../logic/rewards';
 import { seasonWorld, segmentForHex, type World, type WorldHex } from '../logic/worldgen';
 import { jumpTo, toggleAllWatchfires } from '../dev/devLogic'; // DEV:
+import { cyclePathDev, loadPathDev } from '../dev/devPath'; // DEV:
+import { sidewaysLimit } from '../logic/pathRule';
 import { devButtonStyle, isDevMode } from '../dev/devMode'; // DEV:
 import { safeArea, viewportSize, type SafeArea } from '../ui/display';
 import { MapFog } from '../ui/mapFog';
@@ -166,6 +170,7 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   create(): void {
+    loadPathDev(); // DEV: the sideways-steps switch
     this.world = seasonWorld();
     this.save = loadSave(safeStorage());
     this.selected = null;
@@ -568,7 +573,9 @@ export class WorldMapScene extends Phaser.Scene {
     this.drawQuestArrows(pulse);
 
     for (const { hex, icon } of this.herbIcons) {
-      icon.setVisible(this.isVisible(hex.key) && !isUsedUp(progress, hex.key));
+      // No herb symbol on a hex next to you that is shut (behind you, or no sideways steps left).
+      const shut = blockedBecause(this.world, progress, hex.hex) !== null;
+      icon.setVisible(this.isVisible(hex.key) && !isUsedUp(progress, hex.key) && !shut);
       icon.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
     // Goals change with every expedition, so the symbols follow the current one. They only show next to
@@ -576,7 +583,7 @@ export class WorldMapScene extends Phaser.Scene {
     const at = parseHexKey(progress.position);
     for (const { hex, icon } of this.goalIcons) {
       const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
-      const shown = near && this.isVisible(hex.key) && !isUsedUp(progress, hex.key);
+      const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       if (shown) {
         const goal = segmentForHex(hex, progress.expeditions, isLit(progress, hex.key)).goal;
@@ -586,7 +593,7 @@ export class WorldMapScene extends Phaser.Scene {
     // Rewards show where goals show: next to the player.
     for (const { hex, icon } of this.rewardIcons) {
       const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
-      const shown = near && this.isVisible(hex.key) && !isUsedUp(progress, hex.key);
+      const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       const reward = shown ? segmentForHex(hex, progress.expeditions).reward : null;
       if (reward) icon.setTexture(REWARDS.icons[reward]);
@@ -596,6 +603,11 @@ export class WorldMapScene extends Phaser.Scene {
       text.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
       text.setColor(isLit(progress, hex.key) ? css(COLORS.accent) : '#ffffff');
     }
+  }
+
+  /** True when a fight can be entered in this hex from where you stand; goals and rewards show only there. */
+  private canEnter(hex: Hex): boolean {
+    return travelKind(this.world, this.save.world, hex) === 'fight';
   }
 
   /** The way walked on this expedition. Only redrawn when the path, what is visible or the reveal switch changes. */
@@ -880,6 +892,8 @@ export class WorldMapScene extends Phaser.Scene {
       // DEV: reveal and light all watchfires, side by side in the header.
       const reveal = this.devRevealButton(W - this.sa.right - 16 * u, this.sa.top + 14 * u);
       this.devFiresButton(reveal.x - reveal.width - 8 * u, this.sa.top + 14 * u);
+      // Below the other two, level with the status line: the row above would cover the title.
+      this.devPathButton(W - this.sa.right - 16 * u, this.sa.top + 44 * u);
     }
     if (questGoals(this.save.quests, this.world, this.save.world).length > 0) {
       this.trackingButton(W - this.sa.right - 16 * u, this.headerH + 10 * u);
@@ -976,6 +990,17 @@ export class WorldMapScene extends Phaser.Scene {
     );
   }
 
+  // DEV: how many sideways steps per ring the path rule allows (0 = pure outward).
+  private devPathButton(x: number, y: number): void {
+    const n = sidewaysLimit();
+    const t = this.text(x, y, `DEV  sideways ${n}`, 12, devButtonStyle(this.u, n > 0)).setOrigin(1, 0);
+    t.setInteractive({ useHandCursor: true }).on('pointerup', () => {
+      cyclePathDev();
+      this.brightFor = null;
+      this.buildHud();
+    });
+  }
+
   /** Dev mode only: shows the whole map without saving anything as discovered. */
   // DEV: lifts the fog on screen only; nothing is saved as discovered.
   private devRevealButton(x: number, y: number): Phaser.GameObjects.Text {
@@ -1028,7 +1053,9 @@ export class WorldMapScene extends Phaser.Scene {
       };
     }
     // Going home: free next to the village and at a lit watchfire, elsewhere it burns a Phoenix Feather.
-    const way = homeWay(this.save);
+    // No step left to take (the map's edge): going home is free.
+    const deadEnd = isDeadEnd(this.world, progress);
+    const way = homeWay(this.save, deadEnd);
     const goHome =
       way === 'none'
         ? undefined
@@ -1038,8 +1065,9 @@ export class WorldMapScene extends Phaser.Scene {
             // Held to confirm, so a stray tap does not end the expedition.
             hold: true,
           };
-    const homeNote =
-      way === 'free'
+    const homeNote = deadEnd
+      ? 'Nowhere further to go: go home and keep all your loot.'
+      : way === 'free'
         ? 'Move on, or go home and keep all your loot.'
         : way === 'feather'
           ? 'Move on, or burn a Phoenix Feather to go home with all your loot.'
@@ -1047,7 +1075,7 @@ export class WorldMapScene extends Phaser.Scene {
     if (!this.selected) {
       return {
         title: 'Choose your path',
-        detail: `Tap a glowing hex next to you to move on. ${homeNote}`,
+        detail: `Tap a glowing hex further out to move on: the dark closes behind you. ${homeNote}`,
         action: goHome,
       };
     }
@@ -1120,7 +1148,7 @@ export class WorldMapScene extends Phaser.Scene {
           (h.poi === 'watchfire' && isLit(progress, key) ? 'The watchfire burns. ' : '') +
           (here
             ? `You are here. ${homeNote}`
-            : 'Cleared on this expedition: empty until you return home. Walk through without a fight.'),
+            : 'Cleared on this expedition. The dark has closed behind you.'),
         action: here
           ? goHome
           : kind === 'walk'
@@ -1128,8 +1156,19 @@ export class WorldMapScene extends Phaser.Scene {
             : undefined,
       };
     }
-    const seg = segmentForHex(h, progress.expeditions, isLit(progress, key));
+    const why = blockedBecause(this.world, progress, h.hex);
     const poi = h.poi ? ` · ${POIS[h.poi].name}` : '';
+    // A hex next to you that you cannot enter shows no goal, reward or herbs: only why it is shut.
+    if (why === 'behind' || why === 'spent') {
+      return {
+        title: `${BIOMES[h.biome].name}${poi}`,
+        detail:
+          why === 'behind'
+            ? 'The dark has closed behind you: only hexes further out are open.'
+            : 'No sideways steps left in this ring: go further out.',
+      };
+    }
+    const seg = segmentForHex(h, progress.expeditions, isLit(progress, key));
     const fireNote =
       h.poi !== 'watchfire'
         ? ''

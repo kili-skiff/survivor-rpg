@@ -1,6 +1,7 @@
 import { normalizePath, parseExpedition, type Expedition } from './expedition';
 import { areNeighbors, hexKey, hexNeighbors, ORIGIN, parseHexKey, type Hex } from './hex';
 import type { RunOutcome } from './segment';
+import { classifyStep, ringOfKey, sidewaysLimit, stepAllowed } from './pathRule';
 import type { World } from './worldgen';
 
 /**
@@ -67,24 +68,74 @@ export function isAtHome(progress: WorldProgress): boolean {
 
 /**
  * What happens when the player taps a hex:
- * - neighbours can be entered; the village needs no fight, every other hex does
- *   (cleared hexes fill with monsters again),
+ * - the village next to you is walked into without a fight (going home),
+ * - every other neighbour is a fight, but the dark closes behind you (logic/pathRule.ts): only hexes one
+ *   ring further out can be entered, plus a few sideways steps per ring; hexes cleared on this expedition
+ *   are used up and shut,
  * - from the village you can teleport to any lit watchfire, and from a lit watchfire back home.
  */
-export function travelKind(world: World, progress: WorldProgress, target: Hex): TravelKind {
+export function travelKind(
+  world: World,
+  progress: WorldProgress,
+  target: Hex,
+  sideways = sidewaysLimit(),
+): TravelKind {
   const key = hexKey(target);
   const info = world.hexes.get(key);
   // The tower's gate is sealed for now: it can be seen and reached, but not entered.
   if (!info || key === progress.position || info.poi === 'tower') return 'blocked';
   const from = parseHexKey(progress.position);
-  // The village and hexes already cleared on this expedition are walked into without a fight.
-  if (areNeighbors(from, target)) return info.poi === 'village' || isUsedUp(progress, key) ? 'walk' : 'fight';
+  if (areNeighbors(from, target)) {
+    if (info.poi === 'village') return 'walk';
+    if (isUsedUp(progress, key)) return 'blocked';
+    const step = classifyStep(
+      ringOfKey(progress.position),
+      info.ring,
+      progress.expedition?.sidewaysSteps ?? 0,
+      sideways,
+    );
+    return stepAllowed(step) ? 'fight' : 'blocked';
+  }
   if (isAtHome(progress) && isLit(progress, key)) return 'teleport';
   if (info.poi === 'village' && isLit(progress, progress.position)) return 'teleport';
   return 'blocked';
 }
 
-/** Moves the player without a fight (e.g. back into the village). */
+/**
+ * Why a neighbouring hex cannot be entered: it lies behind you, all sideways steps of this ring are used,
+ * or it is used up. Null when the hex is not a neighbour or can be entered.
+ */
+export function blockedBecause(
+  world: World,
+  progress: WorldProgress,
+  target: Hex,
+  sideways = sidewaysLimit(),
+): 'behind' | 'spent' | 'used' | null {
+  const info = world.hexes.get(hexKey(target));
+  if (!info || info.poi === 'village' || !areNeighbors(parseHexKey(progress.position), target)) return null;
+  if (travelKind(world, progress, target, sideways) !== 'blocked' || info.poi === 'tower') return null;
+  if (isUsedUp(progress, hexKey(target))) return 'used';
+  return classifyStep(
+    ringOfKey(progress.position),
+    info.ring,
+    progress.expedition?.sidewaysSteps ?? 0,
+    sideways,
+  ) === 'spent'
+    ? 'spent'
+    : 'behind';
+}
+
+/**
+ * No step to take from here: every neighbour is behind you, shut or sealed (the map's edge, the tower's
+ * gate). Going home is then free, so nobody gets stuck.
+ */
+export function isDeadEnd(world: World, progress: WorldProgress, sideways = sidewaysLimit()): boolean {
+  if (isAtHome(progress)) return false;
+  return !hexNeighbors(parseHexKey(progress.position)).some(
+    (n) => travelKind(world, progress, n, sideways) === 'fight',
+  );
+}
+
 /** Lights a watchfire: it stays lit, and every hex within `radius` is revealed. */
 export function lightWatchfire(progress: WorldProgress, key: string, radius: number): WorldProgress {
   if (progress.litWatchfires.includes(key)) return progress;

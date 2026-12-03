@@ -23,6 +23,7 @@ import type { Enemy } from '../entities/Enemy';
 import type { Pickup } from '../entities/Pickup';
 import { InputState } from '../input/InputState';
 import { deathFrame } from '../logic/deathSequence';
+import { isDeadEnd } from '../logic/worldProgress';
 import { pickGreeting } from '../logic/greeting';
 import { addXp } from '../logic/progression';
 import { lootGained } from '../logic/expedition';
@@ -885,7 +886,9 @@ export class GameScene extends Phaser.Scene {
   /** How the player can go home after this won fight: free, with a Phoenix Feather, or not at all. */
   homeWayAfterFight(): { way: HomeWay; feathers: number } {
     const save = this.endInfo?.save;
-    return save ? { way: homeWay(save), feathers: save.feathers } : { way: 'none', feathers: 0 };
+    if (!save) return { way: 'none', feathers: 0 };
+    // With no step left to take (the map's edge) going home is free.
+    return { way: homeWay(save, isDeadEnd(seasonWorld(), save.world)), feathers: save.feathers };
   }
 
   /** After a won fight: end the expedition right away and bring all loot home (a feather if needed). */
@@ -893,7 +896,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.canReturnHome()) return;
     const storage = safeStorage();
     const before = loadSave(storage);
-    const home = goHome(before);
+    const home = goHome(before, isDeadEnd(seasonWorld(), before.world));
     if (!home) return;
     writeSave(storage, home);
     expeditionHome(); // DEV: expedition stats

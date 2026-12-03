@@ -13,6 +13,7 @@ import {
   type Loot,
 } from './expedition';
 import { hexKey, ORIGIN, type Hex } from './hex';
+import { ringOfKey, sidewaysAfter } from './pathRule';
 import type { SaveData } from './save';
 import type { RunOutcome } from './segment';
 import { earnDeeds } from './deeds';
@@ -130,6 +131,12 @@ export function finishFight(
           areasCleared: expedition.areasCleared + 1,
           cleared: expedition.cleared.includes(key) ? expedition.cleared : [...expedition.cleared, key],
           path: extendPath(expedition.path, key),
+          // Stepping one ring further out starts a new count; a sideways step uses one up.
+          sidewaysSteps: sidewaysAfter(
+            ringOfKey(save.world.position),
+            ringOfKey(key),
+            expedition.sidewaysSteps,
+          ),
         },
       },
     },
@@ -165,8 +172,9 @@ export function walkThrough(save: SaveData, target: Hex): SaveData {
 /** How you can go home from where you stand: for free, with a Phoenix Feather, or not at all. */
 export type HomeWay = 'free' | 'feather' | 'none';
 
-export function homeWay(save: SaveData): HomeWay {
-  if (homeIsFree(save.world)) return 'free';
+export function homeWay(save: SaveData, deadEnd = false): HomeWay {
+  // With no step left to take (`isDeadEnd`) going home is free, so nobody gets stuck.
+  if (deadEnd || homeIsFree(save.world)) return 'free';
   return save.feathers > 0 ? 'feather' : 'none';
 }
 
@@ -174,8 +182,8 @@ export function homeWay(save: SaveData): HomeWay {
  * Going home after a won fight: free next to the village or at a lit watchfire, anywhere else it burns a
  * Phoenix Feather. Null when there is no way home from here.
  */
-export function goHome(save: SaveData): SaveData | null {
-  const way = homeWay(save);
+export function goHome(save: SaveData, deadEnd = false): SaveData | null {
+  const way = homeWay(save, deadEnd);
   if (way === 'none') return null;
   return returnHome(way === 'feather' ? { ...save, feathers: save.feathers - 1 } : save);
 }

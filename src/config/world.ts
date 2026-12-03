@@ -11,6 +11,19 @@ export const SEASON = {
   generatorVersion: 7,
 } as const;
 
+/**
+ * The dark closes behind you (docs/vision.md, Expeditions): from where you stand a step goes only to a hex
+ * one ring further out, so the choice of path has weight. Home is the village, a lit watchfire, a Phoenix
+ * Feather or a fall.
+ */
+export const PATH = {
+  /**
+   * Sideways steps (to a hex in the same ring) you may take in each ring. 0 is pure outward. The count
+   * starts again whenever you step one ring further out. To try other values play with the dev switch.
+   */
+  sidewaysStepsPerRing: 0,
+} as const;
+
 export const WORLD = {
   /** Number of rings around the village */
   radius: 8,

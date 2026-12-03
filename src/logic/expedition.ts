@@ -28,13 +28,23 @@ export interface Expedition {
   cleared: string[];
   /** Hex keys walked on this expedition in order, from the start to where the player stands (footsteps) */
   path: string[];
+  /** Sideways steps taken in the ring you are in (the dark closes behind you); starts again in each new ring */
+  sidewaysSteps: number;
 }
 
 /** The longest path kept; older steps drop off the start so a very long expedition cannot bloat the save. */
 export const MAX_PATH_LENGTH = 400;
 
 export function startExpedition(fromKey: string): Expedition {
-  return { build: null, loot: {}, areasCleared: 0, startedFrom: fromKey, cleared: [], path: [fromKey] };
+  return {
+    build: null,
+    loot: {},
+    areasCleared: 0,
+    startedFrom: fromKey,
+    cleared: [],
+    path: [fromKey],
+    sidewaysSteps: 0,
+  };
 }
 
 /** The path with one more hex at the end. Standing still (the same hex again) adds nothing. */
@@ -175,6 +185,8 @@ export function parseExpedition(raw: unknown): Expedition | null {
     cleared: Array.isArray(d.cleared) ? d.cleared.filter((k): k is string => typeof k === 'string') : [],
     // Added in version 14: missing in older saves, filled in by `normalizePath` once the position is known.
     path: Array.isArray(d.path) ? d.path.filter((k): k is string => typeof k === 'string') : [],
+    // Added in version 20: missing in older saves.
+    sidewaysSteps: isNumber(d.sidewaysSteps) ? Math.max(0, Math.floor(d.sidewaysSteps)) : 0,
   };
 }
 
