@@ -118,14 +118,12 @@ describe('expeditions', () => {
     expect(save.world.expedition).toEqual(startExpedition(fire.key));
   });
 
-  it('walks back through hexes cleared on this expedition without a fight', () => {
+  it('shuts the way back: hexes cleared on this expedition cannot be entered again', () => {
     const first = { q: 1, r: 0 };
     const second = { q: 2, r: 0 };
-    let save = clearPath(emptySave(), [first, second]);
+    const save = clearPath(emptySave(), [first, second]);
     expect(isUsedUp(save.world, '1,0')).toBe(true);
-    expect(travelKind(world, save.world, first)).toBe('walk');
-    save = walkThrough(save, first);
-    expect(save.world.position).toBe('1,0');
+    expect(travelKind(world, save.world, first)).toBe('blocked');
     expect(save.world.expedition?.cleared).toEqual(['1,0', '2,0']);
     // A fresh expedition starts with every hex full again.
     const home = walkHome(save, ORIGIN);

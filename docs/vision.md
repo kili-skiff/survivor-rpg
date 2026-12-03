@@ -25,9 +25,6 @@ The sections below already describe the target; this list is the to-do for the c
   chosen before an expedition, each with its own special skill (see Weapons). Permanent bonuses are a
   flat list bought with embers.
 - **Event hexes** marked with "?" (see The world).
-- **One way out** (see Expeditions): the dark closes behind you. A step goes only to a hex one ring further
-  out (sideways steps per ring are a tuning value, start 0); every step is a fight. No walking back through
-  cleared hexes: home is the village, a lit watchfire, a Phoenix Feather or a fall.
 - **Core systems are in the village from the start** (blacksmith, herbalist, trader). Villagers you
   rescue only bring special unlocks (see Village).
 
@@ -111,14 +108,15 @@ playable in the fight area (e.g. walking up to a shrine), or a mix.
     weapon fragments.
   - _Per segment:_ enemies, timer, segment goal.
 - Your in-run build keeps growing across segments, like one long Vampire Survivors run with breaks.
-- **The dark closes behind you** (decided, not built yet): from where you stand you can only step to a hex one
+- **The dark closes behind you** (built, `logic/pathRule.ts`, `PATH` in `config/world.ts`): from where you stand you can only step to a hex one
   ring further out, so the choice of path has weight, like the paths in Slay the Spire. Sideways steps in
   the same ring are limited by `PATH.sidewaysStepsPerRing` (start 0 = pure outward; try 1-3 in play); the
   way back inward is shut. Every hex can still be reached from the village by an outward path, and a
   watchfire is the goal to plan for: its light shows through the fog, and it is a checkpoint (heal, free
   way home, start of the next expedition). Walking back through cleared hexes was a loophole around the
-  Phoenix Feather and goes away. If there is no allowed step and no way home, a map button lets you fall
-  back to the Nest (the loot of the expedition is lost, as when giving up).
+  Phoenix Feather and goes away. Hexes cleared on this expedition are shut too. If there is no allowed step
+  (the map's edge, the sealed tower), going home is free, with the usual "Return to village" button. Only the
+  hexes you can step to are lit on the map; the dev switch "sideways 0-3" (map header) tries other values.
 - **Risk vs. reward:** after every cleared hex you choose to continue or go home. From a lit watchfire
   or next to the village going home is free; from anywhere else it takes a **Phoenix Feather** (built:
   30 embers at the merchant, carry up to 3)

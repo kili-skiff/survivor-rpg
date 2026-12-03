@@ -4,8 +4,9 @@ import type { World } from './worldgen';
 
 /**
  * Hexes the world map shows at full brightness; every other hex is dimmed, so your next steps stand out:
- * - the hex you stand on, the village and every lit watchfire, each with the ring of hexes around it,
- * - hexes cleared on this expedition (used up, walked through freely until you return home),
+ * - the hex you stand on and the hexes you can step to from it (the dark closes behind you, so the way back
+ *   stays dim), the village and every lit watchfire, the latter two with the ring of hexes around them,
+ * - hexes cleared on this expedition (used up and shut, they stay lit as the way you came),
  * - hexes you can teleport to (a camp from the village, the village from a camp).
  */
 export function brightHexes(world: World, progress: WorldProgress): Set<string> {
@@ -14,7 +15,10 @@ export function brightHexes(world: World, progress: WorldProgress): Set<string> 
     bright.add(key);
     for (const n of hexNeighbors(parseHexKey(key))) bright.add(hexKey(n));
   };
-  addWithRing(progress.position);
+  bright.add(progress.position);
+  for (const n of hexNeighbors(parseHexKey(progress.position))) {
+    if (travelKind(world, progress, n) !== 'blocked') bright.add(hexKey(n));
+  }
   addWithRing(hexKey(ORIGIN));
   for (const key of progress.litWatchfires) addWithRing(key);
   for (const key of progress.expedition?.cleared ?? []) bright.add(key);

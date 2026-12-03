@@ -26,7 +26,7 @@ The world, story and in-game terms (Embers, the Nest, watchfires) are in [docs/l
   minute and the share of each weapon and modifier effect in a box on the right (tap to fold it); "reset", "leave"; "log"
   saves a measurement with its build, "copy" copies all of them as text; dummies have a normal enemy's health
   and fill up instead of dying; `dev/arenaLogic.ts`); "reveal" (fog off on screen only), "light fires" (lights every watchfire, or puts them all out) and
-  "jump here" on the map; in a fight a foldable "DEV" panel (its header shows the frame rate and enemies and names the active
+  "jump here" and "sideways 0-3" (how many sideways steps per ring the path rule allows, `dev/devPath.ts`) on the map; in a fight a foldable "DEV" panel (its header shows the frame rate and enemies and names the active
   modes; tapped, it shows the details and the buttons in short groups; it hides while a menu is open) with
   "clear" (wins the fight), "god" (no damage, much stronger, whole screen lit), "elite" (spawns one) and
   "level up" (opens a level-up menu), "wild" (every weapon and item at its highest level), "🎲 build L10"
@@ -188,7 +188,7 @@ Phase 2, lasting progress:
 
 Phase 3, reasons for every direction:
 
-- [ ] One way out: the dark closes behind you (`docs/vision.md`, Expeditions). A step goes only to a hex one ring further out; sideways steps per ring are `PATH.sidewaysStepsPerRing` (start 0, dev switch 0-3 to try it); no walking back through cleared hexes, home is the village, a lit watchfire, a Phoenix Feather or a fall; a map button "Fall back to the Nest" when there is no allowed step and no way home; `sidewaysSteps` in the expedition (save version 20); tests for the rule. Stops farming easy rings and gives the choice of path weight
+- [x] One way out: the dark closes behind you (`logic/pathRule.ts`, `docs/vision.md`, Expeditions). A step goes only to a hex one ring further out; sideways steps per ring are `PATH.sidewaysStepsPerRing` (start 0; dev switch "sideways 0-3" on the map to try more); no walking back through cleared hexes, home is the village, a lit watchfire, a Phoenix Feather or a fall; with no allowed step left going home is free (`isDeadEnd`); only the hexes you can step to are lit; `sidewaysSteps` in the expedition (save version 20). Stops farming easy rings and gives the choice of path weight. To tune by playing; still open: lines from the elder and a one-time hint that explain it, and a Phoenix Feather price check, since the way back is no longer free
 
 - [ ] Rescuing villagers (start with 2–3): the village grows, each brings something new
 - [ ] A boss per biome that drops weapon fragments; fragments unlock further main weapons (e.g. sword, spear)
