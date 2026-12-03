@@ -25,6 +25,9 @@ The sections below already describe the target; this list is the to-do for the c
   chosen before an expedition, each with its own special skill (see Weapons). Permanent bonuses are a
   flat list bought with embers.
 - **Event hexes** marked with "?" (see The world).
+- **One way out** (see Expeditions): the dark closes behind you. A step goes only to a hex one ring further
+  out (sideways steps per ring are a tuning value, start 0); every step is a fight. No walking back through
+  cleared hexes: home is the village, a lit watchfire, a Phoenix Feather or a fall.
 - **Core systems are in the village from the start** (blacksmith, herbalist, trader). Villagers you
   rescue only bring special unlocks (see Village).
 
@@ -57,6 +60,12 @@ The sections below already describe the target; this list is the to-do for the c
   village, and can start expeditions from them (built: camps are gone, about 13 watchfires, one on the
   road and two in every direction). A watchfire reveals the land around it
   on the map, but hexes stay dark in a fight: watchfires give orientation, not protection.
+- **Later: an endless map.** The grid has no edge, and the map is already a pure function of the seed, so it
+  can be made lazily: every hex (biome, points of interest, goal) is computed on demand from the seed and its
+  coordinates (hash noise, not a sequential RNG), and only hexes near the player are drawn. Needs: biome
+  regions from noise, points of interest placed per grid cell, a difficulty formula instead of the ring
+  table, and the old tower as a milestone at a fixed distance instead of "the edge". Until then keep code
+  free of "the outermost ring" and of loops over every hex of the world; ask for the hex at (q, r).
 - **A large map:** one map per season (from a seed), about 8–10 rings (217–331 hexes). Lit watchfires
   stay lit for the whole season, so a season feels like a campaign over weeks. To keep a big map from
   feeling empty or like a chore:
@@ -102,6 +111,14 @@ playable in the fight area (e.g. walking up to a shrine), or a mix.
     weapon fragments.
   - _Per segment:_ enemies, timer, segment goal.
 - Your in-run build keeps growing across segments, like one long Vampire Survivors run with breaks.
+- **The dark closes behind you** (decided, not built yet): from where you stand you can only step to a hex one
+  ring further out, so the choice of path has weight, like the paths in Slay the Spire. Sideways steps in
+  the same ring are limited by `PATH.sidewaysStepsPerRing` (start 0 = pure outward; try 1-3 in play); the
+  way back inward is shut. Every hex can still be reached from the village by an outward path, and a
+  watchfire is the goal to plan for: its light shows through the fog, and it is a checkpoint (heal, free
+  way home, start of the next expedition). Walking back through cleared hexes was a loophole around the
+  Phoenix Feather and goes away. If there is no allowed step and no way home, a map button lets you fall
+  back to the Nest (the loot of the expedition is lost, as when giving up).
 - **Risk vs. reward:** after every cleared hex you choose to continue or go home. From a lit watchfire
   or next to the village going home is free; from anywhere else it takes a **Phoenix Feather** (built:
   30 embers at the merchant, carry up to 3)

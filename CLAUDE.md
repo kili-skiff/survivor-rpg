@@ -188,6 +188,8 @@ Phase 2, lasting progress:
 
 Phase 3, reasons for every direction:
 
+- [ ] One way out: the dark closes behind you (`docs/vision.md`, Expeditions). A step goes only to a hex one ring further out; sideways steps per ring are `PATH.sidewaysStepsPerRing` (start 0, dev switch 0-3 to try it); no walking back through cleared hexes, home is the village, a lit watchfire, a Phoenix Feather or a fall; a map button "Fall back to the Nest" when there is no allowed step and no way home; `sidewaysSteps` in the expedition (save version 20); tests for the rule. Stops farming easy rings and gives the choice of path weight
+
 - [ ] Rescuing villagers (start with 2–3): the village grows, each brings something new
 - [ ] A boss per biome that drops weapon fragments; fragments unlock further main weapons (e.g. sword, spear)
 
@@ -202,6 +204,8 @@ weapon, ores and the blacksmith.
 - [ ] More bosses, guarding dungeons or important places; seeds as finds that only count once you are home
 
 ### Milestone 4: world and endgame
+
+- [ ] Endless procedural map: hexes made on demand from the seed and their coordinates, only the area around the player drawn, a difficulty formula past the ring table, the old tower as a milestone instead of the edge (see `docs/vision.md`, "Later: an endless map"). Until then: no new code that assumes an outermost ring or loops over all hexes
 
 - [ ] Bigger map (8–10 rings) with exciting places in every direction, not only on the way to the tower
 - [ ] More biomes, enemies and main weapons
