@@ -573,7 +573,9 @@ export class WorldMapScene extends Phaser.Scene {
     this.drawQuestArrows(pulse);
 
     for (const { hex, icon } of this.herbIcons) {
-      icon.setVisible(this.isVisible(hex.key) && !isUsedUp(progress, hex.key));
+      // No herb symbol on a hex next to you that is shut (behind you, or no sideways steps left).
+      const shut = blockedBecause(this.world, progress, hex.hex) !== null;
+      icon.setVisible(this.isVisible(hex.key) && !isUsedUp(progress, hex.key) && !shut);
       icon.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
     // Goals change with every expedition, so the symbols follow the current one. They only show next to
@@ -581,7 +583,7 @@ export class WorldMapScene extends Phaser.Scene {
     const at = parseHexKey(progress.position);
     for (const { hex, icon } of this.goalIcons) {
       const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
-      const shown = near && this.isVisible(hex.key) && !isUsedUp(progress, hex.key);
+      const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       if (shown) {
         const goal = segmentForHex(hex, progress.expeditions, isLit(progress, hex.key)).goal;
@@ -591,7 +593,7 @@ export class WorldMapScene extends Phaser.Scene {
     // Rewards show where goals show: next to the player.
     for (const { hex, icon } of this.rewardIcons) {
       const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
-      const shown = near && this.isVisible(hex.key) && !isUsedUp(progress, hex.key);
+      const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       const reward = shown ? segmentForHex(hex, progress.expeditions).reward : null;
       if (reward) icon.setTexture(REWARDS.icons[reward]);
@@ -601,6 +603,11 @@ export class WorldMapScene extends Phaser.Scene {
       text.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
       text.setColor(isLit(progress, hex.key) ? css(COLORS.accent) : '#ffffff');
     }
+  }
+
+  /** True when a fight can be entered in this hex from where you stand; goals and rewards show only there. */
+  private canEnter(hex: Hex): boolean {
+    return travelKind(this.world, this.save.world, hex) === 'fight';
   }
 
   /** The way walked on this expedition. Only redrawn when the path, what is visible or the reveal switch changes. */
@@ -1150,8 +1157,18 @@ export class WorldMapScene extends Phaser.Scene {
       };
     }
     const why = blockedBecause(this.world, progress, h.hex);
-    const seg = segmentForHex(h, progress.expeditions, isLit(progress, key));
     const poi = h.poi ? ` · ${POIS[h.poi].name}` : '';
+    // A hex next to you that you cannot enter shows no goal, reward or herbs: only why it is shut.
+    if (why === 'behind' || why === 'spent') {
+      return {
+        title: `${BIOMES[h.biome].name}${poi}`,
+        detail:
+          why === 'behind'
+            ? 'The dark has closed behind you: only hexes further out are open.'
+            : 'No sideways steps left in this ring: go further out.',
+      };
+    }
+    const seg = segmentForHex(h, progress.expeditions, isLit(progress, key));
     const fireNote =
       h.poi !== 'watchfire'
         ? ''
@@ -1160,15 +1177,7 @@ export class WorldMapScene extends Phaser.Scene {
           : 'Cold watchfire: find it in the dark and light it. ';
     const status =
       fireNote +
-      (here
-        ? 'You are here.'
-        : why === 'behind'
-          ? 'The dark has closed behind you: only hexes further out are open.'
-          : why === 'spent'
-            ? 'No sideways steps left in this ring: go further out.'
-            : kind === 'blocked'
-              ? 'Too far: travel to a hex next to it first.'
-              : '');
+      (here ? 'You are here.' : kind === 'blocked' ? 'Too far: travel to a hex next to it first.' : '');
     return {
       title: `${BIOMES[h.biome].name}${poi}`,
       goalIcon: GOALS.icons[seg.goal.kind],
