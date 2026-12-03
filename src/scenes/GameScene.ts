@@ -928,6 +928,8 @@ export class GameScene extends Phaser.Scene {
   override update(_time: number, deltaMs: number): void {
     if (!this.run.started || !this.run.alive) {
       this.player.stop();
+      // Redraw the bar too: it is otherwise left on the frame before the killing blow and shows some health.
+      this.healthBar.update(this.player.x, this.player.y, this.run.hp / this.run.stats.maxHp);
       this.updateGround();
       this.updateDeath();
       this.lantern.update(Math.min(deltaMs, 50) / 1000);
