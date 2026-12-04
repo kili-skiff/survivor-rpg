@@ -1,6 +1,7 @@
 import { MODIFIERS } from '../config/modifiers';
 import { PASSIVES } from '../config/passives';
-import type { PassiveId, WeaponId } from '../config/types';
+import { SKILLS } from '../config/skills';
+import type { PassiveId, SkillId, WeaponId } from '../config/types';
 import { WEAPONS } from '../config/weapons';
 import type { Loadout } from './stats';
 
@@ -15,6 +16,8 @@ export interface BuildIcon {
 
 export interface BuildSummary {
   weapons: BuildIcon[];
+  /** Active skills (Shadow Dash, Frost Nova) */
+  skills: BuildIcon[];
   items: BuildIcon[];
   /** Modifiers of the main weapon (level is always 1) */
   modifiers: BuildIcon[];
@@ -29,6 +32,14 @@ export function summarizeBuild(loadout: Loadout): BuildSummary {
       level: loadout.weapons[id] ?? 1,
       text: WEAPONS[id].description,
     })),
+    skills: (Object.keys(loadout.skills ?? {}) as SkillId[])
+      .filter((id) => (loadout.skills[id] ?? 0) > 0)
+      .map((id) => ({
+        texture: SKILLS[id].texture,
+        name: SKILLS[id].name,
+        level: loadout.skills[id],
+        text: SKILLS[id].description,
+      })),
     items: (Object.keys(loadout.passives) as PassiveId[]).map((id) => ({
       texture: PASSIVES[id].texture,
       name: PASSIVES[id].name,

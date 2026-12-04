@@ -8,6 +8,7 @@ describe('summarizeBuild', () => {
     expect(s.weapons.map((w) => w.name)).toEqual(['Arcane Bolt']);
     expect(s.weapons[0].level).toBe(1);
     expect(s.weapons[0].text.length).toBeGreaterThan(0);
+    expect(s.skills.map((k) => k.name)).toEqual(['Shadow Dash', 'Frost Nova']);
     expect(s.items).toEqual([]);
     expect(s.modifiers).toEqual([]);
   });

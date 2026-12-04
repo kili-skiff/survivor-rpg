@@ -730,6 +730,19 @@ export class UIScene extends Phaser.Scene {
     }
     for (const id of Object.keys(passives) as PassiveId[]) add(PASSIVES[id].texture, passives[id]!);
     const bottom = startY + (row + 1) * (size + gap);
+    // Tapping the icons opens the build page (the game pauses), with what each one does.
+    const zoneW = perRow * (size + gap);
+    const zone = this.add
+      .zone(startX, startY, zoneW, bottom - startY)
+      .setOrigin(0, 0)
+      .setDepth(10)
+      .setInteractive({ useHandCursor: true });
+    zone.on('pointerup', () => {
+      if (this.overlayKind !== 'none' || !this.gs.pauseGame()) return;
+      this.pauseView = 'build';
+      this.showPause();
+    });
+    this.loadoutIcons.push(zone);
     // DEV: below the icon rows; rows wrap before the arena box on the right.
     const { width: W } = this.scale;
     // In landscape the arena box sits beside the panel; in portrait the panel starts below it.
@@ -909,6 +922,7 @@ export class UIScene extends Phaser.Scene {
       strokeThickness: 5,
     });
 
+    const chipBoard = this.chipBoard();
     const n = reward.upgrades.length;
     const gap = 10 * u;
     const size = Math.min(
@@ -959,6 +973,25 @@ export class UIScene extends Phaser.Scene {
         .lineStyle(3 * u, RARITIES[card.rarity].color, 1)
         .strokeRoundedRect(reel.x, rowY, size, size, 12 * u);
       reel.label.setColor(css(RARITIES[card.rarity].color));
+      // Tap or hover a stopped reel for what the upgrade does.
+      const full = describeUpgrade(reward.upgrades[i], this.gs.run.loadout);
+      const zone = this.add
+        .zone(reel.x + size / 2, rowY + size / 2, size, size)
+        .setDepth(54)
+        .setInteractive({ useHandCursor: true });
+      this.overlay.push(zone);
+      const showTip = () => {
+        chipBoard.showTip(full.title, [full.badge, full.text]);
+      };
+      zone.on('pointerover', (p: Phaser.Input.Pointer) => {
+        if (!p.wasTouch) showTip();
+      });
+      zone.on('pointerout', (p: Phaser.Input.Pointer) => {
+        if (!p.wasTouch) chipBoard.hideTip();
+      });
+      zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        if (p.wasTouch) showTip();
+      });
       this.tweens.add({ targets: reel.icon, scale: reel.icon.scale * 1.25, duration: 120, yoyo: true });
     };
     for (let i = 0; i < this.chestRevealed; i++) reveal(i);
@@ -969,6 +1002,8 @@ export class UIScene extends Phaser.Scene {
       this.chestRevealed = n;
       for (const e of this.chestEvents) e.remove();
       this.chestEvents = [];
+      // A tap anywhere else closes an open tip.
+      chipBoard.attachBackdrop();
       this.text(W / 2, afterY, `+${embersText(reward.embers)}`, 20, {
         fontStyle: 'bold',
         color: '#fdba74',
@@ -1601,6 +1636,13 @@ export class UIScene extends Phaser.Scene {
     let y = top + 56 * u;
     const weapons = build.weapons.map((w) => board.iconSlot(w, 0xfcd34d));
     y = board.row(y, 'WEAPONS', '#fcd34d', weapons, chipRegion);
+    y = board.row(
+      y,
+      'SKILLS',
+      '#7dd3fc',
+      build.skills.map((k) => board.iconSlot(k, 0x7dd3fc)),
+      chipRegion,
+    );
     if (build.items.length > 0)
       y = board.row(
         y,
