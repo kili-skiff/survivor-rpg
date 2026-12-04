@@ -63,6 +63,18 @@ describe('loot', () => {
 });
 
 describe('expeditions', () => {
+  it('tallies the embers caught over the fights of an expedition', () => {
+    const a = finishFight(emptySave(), world, { q: 1, r: 0 }, 'cleared', build(), {}, 12).save;
+    expect(a.world.expedition?.embers).toBe(12);
+    const b = finishFight(a, world, { q: 2, r: 0 }, 'cleared', build(), {}, 30).save;
+    expect(b.world.expedition?.embers).toBe(42);
+  });
+
+  it('reads an expedition without a tally as zero embers', () => {
+    expect(parseExpedition({ startedFrom: '0,0' })?.embers).toBe(0);
+    expect(parseExpedition({ startedFrom: '0,0', embers: 7.9 })?.embers).toBe(7);
+  });
+
   it('carries the build over and counts cleared areas', () => {
     const first = { q: 1, r: 0 };
     const { save } = finishFight(emptySave(), world, first, 'cleared', build(30, 4), { herb: 2 });

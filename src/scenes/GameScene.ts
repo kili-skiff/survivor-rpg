@@ -158,6 +158,8 @@ export interface RunEndInfo {
   level: number;
   kills: number;
   embers: number;
+  /** Embers of the whole expedition so far, this fight included */
+  expeditionEmbers: number;
   herbsGathered: number;
   herbsTotal: number;
   save: SaveData;
@@ -257,6 +259,8 @@ export class GameScene extends Phaser.Scene {
   private endAfterMenu = false;
   /** DEV: "clear area" was pressed; the fight counts as won */
   private devCleared = false;
+  /** Embers caught in the earlier fights of this expedition (this fight's come on top) */
+  expeditionEmbersBefore = 0;
   /** Embers caught in this fight, with parts of an ember (Greed); `run.embers` is the whole number */
   private emberCount = 0;
   /** Level-ups in a row without a main weapon card (MAIN_WEAPON_OFFER) */
@@ -402,6 +406,7 @@ export class GameScene extends Phaser.Scene {
     // On an expedition the character keeps its build from the previous hex.
     const build = this.hexKey ? currentBuild(saved) : null;
     this.lanternLevel = saved.lanternLevel;
+    this.expeditionEmbersBefore = this.hexKey ? (saved.world.expedition?.embers ?? 0) : 0;
     this.hearthBonus = hearthBonus(saved.hearth);
     this.potions = new PotionSystem(saved.belt, now);
     // A fresh expedition starts with the main weapon chosen in the armory.
@@ -1430,6 +1435,7 @@ export class GameScene extends Phaser.Scene {
         outcome,
         build,
         this.herbs.loot,
+        this.run.embers,
       );
       finalSave = result.save;
       report = result.report;
@@ -1449,6 +1455,7 @@ export class GameScene extends Phaser.Scene {
       level: this.run.level,
       kills: this.run.kills,
       embers: this.run.embers,
+      expeditionEmbers: this.expeditionEmbersBefore + this.run.embers,
       herbsGathered: this.herbs.gatheredCount,
       herbsTotal: this.herbs.totalCount,
       save: finalSave,

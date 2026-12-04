@@ -528,11 +528,13 @@ export class UIScene extends Phaser.Scene {
     this.killsText.setText(`☠ ${run.kills}`);
     // Embers (once there is some) and herbs stack below the kills on the right.
     let rightY = this.killsText.y + this.killsText.height + 4 * u;
+    // Embers of the whole expedition, not just this fight.
+    const total = this.gs.expeditionEmbersBefore + run.embers;
     this.emberText
       .setFontSize(Math.round(13 * u))
-      .setText(run.embers > 0 ? embersText(run.embers) : '')
+      .setText(total > 0 ? embersText(total) : '')
       .setPosition(this.killsText.x, rightY);
-    if (run.embers > 0) rightY += this.emberText.height + 2 * u;
+    if (total > 0) rightY += this.emberText.height + 2 * u;
     this.herbText.setText(run.herbsTotal > 0 ? 'Herbs' : '').setPosition(this.killsText.x, rightY);
     this.drawHerbSlots(g);
 
@@ -1875,11 +1877,19 @@ export class UIScene extends Phaser.Scene {
 
     const keptColor = 0x86efac;
     const kept: { w: number; draw: (x: number, y: number, h: number) => void }[] = [];
-    if (info.embers > 0) {
-      const label = embersText(info.embers);
+    if (info.expeditionEmbers > 0) {
+      const label = embersText(info.expeditionEmbers);
       kept.push({
         w: 124 * u,
-        draw: (x, cy, h) => this.fallenChip(x, cy, 124 * u, h, { label, color: keptColor }),
+        draw: (x, cy, h) =>
+          this.fallenChip(x, cy, 124 * u, h, {
+            label,
+            color: keptColor,
+            tip: {
+              heading: 'Embers caught',
+              lines: [`This expedition: ${info.expeditionEmbers}`, `Last fight: ${info.embers}`],
+            },
+          }),
       });
     }
     const savedLoot = info.report?.lootKept ?? {};
@@ -1983,7 +1993,13 @@ export class UIScene extends Phaser.Scene {
       `Level  ${info.level}`,
       `Kills  ${info.kills}`,
       ...(info.herbsTotal > 0 ? [`Herbs  ${info.herbsGathered} / ${info.herbsTotal}`] : []),
-      ...(info.embers > 0 ? [`Embers  ${info.embers}`] : []),
+      ...(info.expeditionEmbers > 0
+        ? [
+            info.expeditionEmbers > info.embers
+              ? `Embers  ${info.embers}  (${info.expeditionEmbers} this expedition)`
+              : `Embers  ${info.embers}`,
+          ]
+        : []),
     ];
     const block = this.text(W / 2, y, stats.join(wide ? '   ·   ' : '\n'), wide ? 17 : 20, {
       lineSpacing: 10 * u,
