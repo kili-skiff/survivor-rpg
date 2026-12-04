@@ -4,6 +4,7 @@ import { DEATH } from '../config/death';
 import { DIRECTOR } from '../config/director';
 import { GOALS } from '../config/goals';
 import { ENEMIES } from '../config/enemies';
+import { MODIFIERS } from '../config/modifiers';
 import { PASSIVES } from '../config/passives';
 import { POTION_IDS, POTIONS } from '../config/potions';
 import { DEFAULT_SEGMENT } from '../config/segments';
@@ -177,8 +178,8 @@ export interface LostBuild {
   weapons: BuildIcon[];
   /** Passive items carried, as icons with their level */
   items: BuildIcon[];
-  /** Modifiers of the main weapon taken */
-  modifiers: number;
+  /** Modifiers of the main weapon taken (level is always 1) */
+  modifiers: BuildIcon[];
   /** Areas cleared on this expedition */
   areas: number;
   /** The stats the build had */
@@ -189,6 +190,8 @@ export interface BuildIcon {
   texture: string;
   name: string;
   level: number;
+  /** What it does, for the tooltip */
+  text: string;
 }
 
 /** HP restored by the fallback upgrade when everything is maxed */
@@ -1467,14 +1470,21 @@ export class GameScene extends Phaser.Scene {
               weapons: (Object.keys(this.run.loadout.weapons) as WeaponId[]).map((id) => ({
                 texture: WEAPONS[id].texture,
                 name: WEAPONS[id].name,
+                text: WEAPONS[id].description,
                 level: this.run.loadout.weapons[id] ?? 1,
               })),
               items: (Object.keys(this.run.loadout.passives) as PassiveId[]).map((id) => ({
                 texture: PASSIVES[id].texture,
                 name: PASSIVES[id].name,
+                text: PASSIVES[id].description,
                 level: this.run.loadout.passives[id] ?? 1,
               })),
-              modifiers: this.run.loadout.modifiers?.length ?? 0,
+              modifiers: (this.run.loadout.modifiers ?? []).map((id) => ({
+                texture: MODIFIERS[id].texture,
+                name: MODIFIERS[id].name,
+                level: 1,
+                text: MODIFIERS[id].description,
+              })),
               areas: before.world.expedition?.areasCleared ?? 0,
               stats: this.run.stats,
             }

@@ -1648,10 +1648,13 @@ export class UIScene extends Phaser.Scene {
 
   /** A small floating box with lines of text, centred on the screen; replaced by the next one. */
   private fallenTip: Phaser.GameObjects.GameObject[] = [];
+  /** The chip whose tip is open, so a second tap on it closes it */
+  private fallenTipOwner: unknown = null;
 
   private hideFallenTip(): void {
     for (const o of this.fallenTip) o.destroy();
     this.fallenTip = [];
+    this.fallenTipOwner = null;
   }
 
   /** Shows `lines` (one or two columns) as a box; `heading` is the first, bold line. */
@@ -1660,32 +1663,48 @@ export class UIScene extends Phaser.Scene {
     const { width: W, height: H } = this.scale;
     const u = this.u;
     const pad = 12 * u;
-    const colW = Math.min(columns === 1 ? 260 * u : 150 * u, (W - 40 * u) / columns);
-    const size = 12;
+    const colW = Math.min(columns === 1 ? 270 * u : 150 * u, (W - 40 * u) / columns);
+    const gap = 4 * u;
+    const head = this.text(0, 0, heading, 14, {
+      fontStyle: 'bold',
+      color: '#fcd9a8',
+      wordWrap: { width: colW * columns },
+    }).setOrigin(0.5, 0);
     const per = Math.ceil(lines.length / columns);
-    const lineH = 17 * u;
-    const head = this.text(0, 0, heading, 14, { fontStyle: 'bold', color: '#fcd9a8' }).setOrigin(0.5, 0);
+    // Lay the lines out first (they may wrap), so the box can be sized to them.
+    const items = lines.map((line, i) => {
+      const t = this.text(0, 0, line, 12, {
+        color: '#e5e7eb',
+        align: 'left',
+        wordWrap: { width: colW - 6 * u },
+      })
+        .setOrigin(0, 0)
+        .setDepth(61);
+      return { t, col: Math.floor(i / per) };
+    });
+    const colH = new Array<number>(columns).fill(0);
+    for (const it of items) colH[it.col] += it.t.height + gap;
+    const bodyH = Math.max(...colH);
     const boxW = colW * columns + pad * 2;
-    const boxH = head.height + 8 * u + per * lineH + pad * 2;
+    const boxH = head.height + 8 * u + bodyH + pad * 2 - gap;
     const x = W / 2 - boxW / 2;
     const y = H / 2 - boxH / 2;
     const g = this.add.graphics().setDepth(60);
     g.fillStyle(0x0c0a14, 0.97).fillRoundedRect(x, y, boxW, boxH, 12 * u);
     g.lineStyle(2 * u, COLORS.panelEdge, 1).strokeRoundedRect(x, y, boxW, boxH, 12 * u);
     this.overlay.push(g);
-    this.fallenTip.push(g, head);
+    // A tap on the box closes it too.
+    const close = this.add.zone(W / 2, H / 2, boxW, boxH).setDepth(62).setInteractive();
+    close.on('pointerdown', () => this.hideFallenTip());
+    this.overlay.push(close);
     head.setPosition(W / 2, y + pad).setDepth(61);
-    lines.forEach((line, i) => {
-      const col = Math.floor(i / per);
-      const row = i % per;
-      const t = this.text(x + pad + col * colW, y + pad + head.height + 8 * u + row * lineH, line, size, {
-        color: '#e5e7eb',
-        align: 'left',
-      })
-        .setOrigin(0, 0)
-        .setDepth(61);
-      this.fallenTip.push(t);
-    });
+    this.fallenTip.push(g, head, close);
+    const cursor = new Array<number>(columns).fill(y + pad + head.height + 8 * u);
+    for (const it of items) {
+      it.t.setPosition(x + pad + it.col * colW, cursor[it.col]);
+      cursor[it.col] += it.t.height + gap;
+      this.fallenTip.push(it.t);
+    }
   }
 
   /**
@@ -1738,24 +1757,20 @@ export class UIScene extends Phaser.Scene {
       .setDepth(54)
       .setInteractive({ useHandCursor: true });
     this.overlay.push(zone);
-    let shown = false;
     const show = () => {
-      shown = true;
+      this.fallenTipOwner = zone;
       this.showFallenTip(tip.heading, tip.lines, tip.columns);
-    };
-    const hide = () => {
-      shown = false;
-      this.hideFallenTip();
+      this.fallenTipOwner = zone;
     };
     zone.on('pointerover', (p: Phaser.Input.Pointer) => {
       if (!p.wasTouch) show();
     });
     zone.on('pointerout', (p: Phaser.Input.Pointer) => {
-      if (!p.wasTouch) hide();
+      if (!p.wasTouch && this.fallenTipOwner === zone) this.hideFallenTip();
     });
     zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!p.wasTouch) return;
-      if (shown) hide();
+      if (this.fallenTipOwner === zone) this.hideFallenTip();
       else show();
     });
   }
@@ -1799,6 +1814,14 @@ export class UIScene extends Phaser.Scene {
   private showFallen(info: RunEndInfo): void {
     this.beginOverlay('runend', 0.96);
     this.fallenTip = [];
+    this.fallenTipOwner = null;
+    // A tap anywhere else (even on the black) closes an open tip; chips and the tip sit above it.
+    const backdrop = this.add
+      .zone(this.scale.width / 2, this.scale.height / 2, this.scale.width, this.scale.height)
+      .setDepth(50)
+      .setInteractive();
+    backdrop.on('pointerdown', () => this.hideFallenTip());
+    this.overlay.push(backdrop);
     const { width: W, height: H } = this.scale;
     const u = this.u;
     const wide = W > H * 1.3;
@@ -1836,26 +1859,18 @@ export class UIScene extends Phaser.Scene {
               texture: icon.texture,
               level: icon.level,
               color: lostColor,
-              tip: { heading: icon.name, lines: [`Level ${icon.level}`] },
+              tip: { heading: icon.name, lines: [`Level ${icon.level}`, icon.text] },
             }),
         });
       }
-      if (build.modifiers > 0) {
-        const label = `${build.modifiers} ${build.modifiers === 1 ? 'modifier' : 'modifiers'}`;
+      for (const mod of build.modifiers) {
         lost.push({
-          w: 112 * u,
-          draw: (x, cy, h) => this.fallenChip(x, cy, 112 * u, h, { label, color: lostColor }),
-        });
-      }
-      if (build.areas > 0) {
-        const label = `${build.areas} ${build.areas === 1 ? 'area' : 'areas'}`;
-        lost.push({
-          w: 92 * u,
+          w: chipW,
           draw: (x, cy, h) =>
-            this.fallenChip(x, cy, 92 * u, h, {
-              label,
-              color: lostColor,
-              tip: { heading: 'Cleared on this road', lines: [label] },
+            this.fallenChip(x, cy, chipW, h, {
+              texture: mod.texture,
+              color: 0xc4b5fd,
+              tip: { heading: mod.name, lines: ['Modifier', mod.text] },
             }),
         });
       }
@@ -1907,10 +1922,12 @@ export class UIScene extends Phaser.Scene {
     }
     if (kept.length > 0) y = this.fallenRow(y, 'KEPT', '#86efac', kept);
 
+    const cleared = info.lostBuild?.areas ?? 0;
+    const areas = cleared > 0 ? `  ·  ${cleared} ${cleared === 1 ? 'area' : 'areas'} cleared` : '';
     const stats = this.text(
       W / 2,
       y + 6 * u,
-      `Time ${formatTime(info.time)}  ·  ${info.kills} kills${info.newBestTime ? '  ·  New best time!' : ''}`,
+      `Time ${formatTime(info.time)}  ·  ${info.kills} kills${areas}${info.newBestTime ? '  ·  New best time!' : ''}`,
       13,
       { color: '#a1a1aa' },
     ).setOrigin(0.5, 0);
