@@ -130,9 +130,9 @@ export class VillageMenuScene extends Phaser.Scene {
     const u = this.u;
     const wide = W > H * 1.3;
     const left = this.sa.left + 16 * u;
-    const edge = W - this.sa.right - 16 * u;
-    // In the walkable village a ✕ sits in the top right corner; the test buttons make room for it.
-    const right = this.canWalk() ? edge - 44 * u : edge;
+    const right = W - this.sa.right - 16 * u;
+    // In the walkable village a ✕ sits in the top right corner; only the test buttons make room for it.
+    const devRight = this.canWalk() ? right - 44 * u : right;
 
     // Warm light in the middle of the dark: the village is the safe place.
     const glow = this.track(this.add.graphics());
@@ -143,23 +143,23 @@ export class VillageMenuScene extends Phaser.Scene {
     }
 
     let y = this.sa.top + 18 * u;
-    if (this.canWalk()) this.closeX(edge - 20 * u, y + 14 * u);
+    if (this.canWalk()) this.closeX(right - 20 * u, y + 14 * u);
     this.text(left, y, 'VILLAGE', 26, { fontStyle: 'bold', color: css(COLORS.accent) });
     // DEV: test buttons; in landscape side by side, in portrait stacked.
     if (isDevMode()) {
-      const herbsBtn = this.devButton(right, y + 4 * u);
+      const herbsBtn = this.devButton(devRight, y + 4 * u);
       // The test arena: left of the herbs button (in landscape left of "reset save" too).
       let arenaRight = herbsBtn.x - herbsBtn.width - 10 * u;
       if (SHOW_RESET_BUTTON || isDevMode()) {
         if (wide) {
           const reset = this.resetButton(arenaRight, y + 4 * u);
           arenaRight = reset.x - reset.width - 10 * u;
-        } else this.resetButton(right, y + 40 * u);
+        } else this.resetButton(devRight, y + 40 * u);
       }
       this.arenaButton(arenaRight, y + 4 * u);
-      this.statsButton(wide ? arenaRight - 120 * u : right, y + (wide ? 4 : 76) * u); // DEV: expedition stats
+      this.statsButton(wide ? arenaRight - 120 * u : devRight, y + (wide ? 4 : 76) * u); // DEV: expedition stats
     } else if (SHOW_RESET_BUTTON) {
-      this.resetButton(right, y + 4 * u);
+      this.resetButton(devRight, y + 4 * u);
     }
     y += 34 * u;
     const sub = this.text(left, y, `${plural(this.save.segmentsCleared, 'area')} cleared · `, 12, {
