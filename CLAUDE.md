@@ -63,7 +63,7 @@ src/
   logic/     Pure game logic (NO Phaser, tested): stats, XP, upgrades, spawning, segments, save data,
              hex math, seeded RNG, world generation, world progress, expeditions and journeys, footsteps,
              potions (brewing, belt, buffs), lantern pendulum physics, the death and rebirth timelines (`deathSequence`, `rebirth`) and the greeting when you wake up, merchant (embers, lanterns, recipes), the Hearth (ember upgrades), ring difficulty, horde steering and enemy behaviours (swarm, behaviors), the spawn director (waves, breathers, rings and walls), chests,
-             quests, deeds, device settings, fog noise, the scatter of ground details (`decor`), the stat list for build overviews (`statLines`), the walkable village (station zones, finding a way
+             quests, deeds, device settings, fog noise, the scatter of ground details (`decor`), the stat list and the icon summary of a build (`statLines`, `buildSummary`), the walkable village (station zones, finding a way
              around houses), the touch stick
   entities/  Pooled Phaser objects (Enemy, Projectile, Pickup)
   input/     InputState: one input layer for touch, keyboard, later gamepads
@@ -79,7 +79,7 @@ src/
              VillageMenu (the village as a menu: stash, belt, panels; opened in the house, and the whole village
              where its art is missing, e.g. in the single-file build),
              Game (one fight, owns run state, wires systems), UI (HUD, touch, menus during a fight)
-  ui/        Display helpers (pixel density, safe area), colors, the drifting night fog on the world map (mapFog)
+  ui/        Display helpers (pixel density, safe area), colors, the drifting night fog on the world map (mapFog), chips with tooltips for the fall screen and the pause menu's build page (`ChipBoard`)
   dev/       Dev-only test helpers behind one switch (DEV_TOOLS); calls are marked `// DEV:`
 public/assets/  Art files served as they are (tiles/ for the world map, sprites/ for fight characters,
                 ground/ for the fight ground, one seamless tile per biome, village/ for the walkable village)
