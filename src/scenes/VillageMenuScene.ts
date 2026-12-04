@@ -130,7 +130,9 @@ export class VillageMenuScene extends Phaser.Scene {
     const u = this.u;
     const wide = W > H * 1.3;
     const left = this.sa.left + 16 * u;
-    const right = W - this.sa.right - 16 * u;
+    const edge = W - this.sa.right - 16 * u;
+    // In the walkable village a ✕ sits in the top right corner; the test buttons make room for it.
+    const right = this.canWalk() ? edge - 44 * u : edge;
 
     // Warm light in the middle of the dark: the village is the safe place.
     const glow = this.track(this.add.graphics());
@@ -141,6 +143,7 @@ export class VillageMenuScene extends Phaser.Scene {
     }
 
     let y = this.sa.top + 18 * u;
+    if (this.canWalk()) this.closeX(edge - 20 * u, y + 14 * u);
     this.text(left, y, 'VILLAGE', 26, { fontStyle: 'bold', color: css(COLORS.accent) });
     // DEV: test buttons; in landscape side by side, in portrait stacked.
     if (isDevMode()) {
@@ -554,6 +557,28 @@ export class VillageMenuScene extends Phaser.Scene {
   }
 
   /** Back out of the house into the walkable village. */
+  /** A ✕ like the one on the panels: back out into the village, where you came in. */
+  private closeX(x: number, y: number): void {
+    const u = this.u;
+    this.track(
+      this.add
+        .text(x, y, '✕', {
+          fontFamily: FONT,
+          fontSize: `${Math.round(22 * u)}px`,
+          fontStyle: 'bold',
+          color: '#d4d4d8',
+        })
+        .setOrigin(0.5),
+    );
+    const zone = this.track(
+      this.add
+        .zone(x, y, 48 * u, 48 * u)
+        .setDepth(10)
+        .setInteractive({ useHandCursor: true }),
+    );
+    zone.on('pointerup', () => this.goOutside());
+  }
+
   private goOutside(): void {
     this.scene.start('Village', { from: 'house' } satisfies VillageSceneData);
   }
