@@ -243,7 +243,7 @@ describe('one-time cards', () => {
       const card = describeUpgrade({ kind: 'boon', id });
       expect(card.title.length).toBeGreaterThan(0);
       expect(card.text.length).toBeGreaterThan(0);
-      expect(card.badge).toBe('ONE-TIME');
+      expect(card.badge).toBe('⚡ INSTANT');
     }
   });
 
