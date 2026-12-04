@@ -200,14 +200,8 @@ export class VillageMenuScene extends Phaser.Scene {
       this.drawStations(left, potionsBottom + gap, right, bottom);
     }
     const by = H - this.sa.bottom - 16 * u - buttonH / 2;
-    if (this.canWalk()) {
-      // Back out into the walkable village, or straight off to the map.
-      const bw = Math.min(200 * u, (right - left - gap) / 2);
-      this.button(W / 2 - gap / 2 - bw / 2, by, 'Outside', () => this.goOutside(), bw, true);
-      this.button(W / 2 + gap / 2 + bw / 2, by, 'Set out', () => this.setOut(), bw);
-    } else {
-      this.button(W / 2, by, 'Set out', () => this.setOut());
-    }
+    // Back out into the walkable village with the ✕ in the corner; the one button sets out.
+    this.button(W / 2, by, 'Set out', () => this.setOut());
 
     this.panel?.destroy();
     this.panel = null;
