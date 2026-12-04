@@ -14,7 +14,7 @@ import type { PotionId, WeaponId } from '../config/types';
 import { MAIN_WEAPONS, START_WEAPON } from '../config/weapons';
 import { createWorldProgress, parseWorldProgress, type WorldProgress } from './worldProgress';
 
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 const SAVE_KEY = 'survivor-rpg.save';
 
 export interface SaveData {
@@ -102,7 +102,7 @@ export function migrate(raw: unknown): SaveData {
   // (version 2 added `segmentsCleared`, version 3 `world`, version 4 `stash`, waypoints and expeditions,
   // version 5 `belt`, version 6 `cleared` hexes of the current expedition, version 7 `quests`,
   // version 8 `litWatchfires` in the world progress, version 9 `lanternLevel` and `recipes`, version 10 `deeds`, version 11 `fire` quest stage in the quests, version 12 `weaponSteps` in the
-  // expedition build's loadout; parseLoadout fills it in: without it, weapons count their first steps in order, version 13 `expeditions` in the world progress (missing = 0), version 14 `path` in the expedition (missing = start and current position), version 15 `mainWeapon` (missing = Arcane Bolt), version 16 `modifiers` in the expedition build's loadout (missing = none), version 17 gold became embers: `gold` in the stash and in the expedition's loot moves to `embers` in the stash, since embers count at once, version 18 `hearth`: ranks bought at the Hearth (missing = none; deeds no longer give stats), version 19 `feathers`: Phoenix Feathers (missing = none; camps and waypoints are gone, lit watchfires are the waypoints), version 20 `sidewaysSteps` in the expedition (missing = 0; the dark closes behind you, see logic/pathRule.ts)).
+  // expedition build's loadout; parseLoadout fills it in: without it, weapons count their first steps in order, version 13 `expeditions` in the world progress (missing = 0), version 14 `path` in the expedition (missing = start and current position), version 15 `mainWeapon` (missing = Arcane Bolt), version 16 `modifiers` in the expedition build's loadout (missing = none), version 17 gold became embers: `gold` in the stash and in the expedition's loot moves to `embers` in the stash, since embers count at once, version 18 `hearth`: ranks bought at the Hearth (missing = none; deeds no longer give stats), version 19 `feathers`: Phoenix Feathers (missing = none; camps and waypoints are gone, lit watchfires are the waypoints), version 20 `sidewaysSteps` in the expedition (missing = 0; the dark closes behind you, see logic/pathRule.ts), version 21 `embers` in the expedition (missing = 0; the tally of embers caught on this expedition)).
   const data2 = raw as Partial<SaveData> & {
     world?: unknown;
     stash?: unknown;

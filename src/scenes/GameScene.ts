@@ -4,6 +4,7 @@ import { DEATH } from '../config/death';
 import { DIRECTOR } from '../config/director';
 import { GOALS } from '../config/goals';
 import { ENEMIES } from '../config/enemies';
+import { MODIFIERS } from '../config/modifiers';
 import { PASSIVES } from '../config/passives';
 import { POTION_IDS, POTIONS } from '../config/potions';
 import { DEFAULT_SEGMENT } from '../config/segments';
@@ -158,6 +159,8 @@ export interface RunEndInfo {
   level: number;
   kills: number;
   embers: number;
+  /** Embers of the whole expedition so far, this fight included */
+  expeditionEmbers: number;
   herbsGathered: number;
   herbsTotal: number;
   save: SaveData;
@@ -171,12 +174,24 @@ export interface RunEndInfo {
 /** What a fall takes from the expedition (embers and everything permanent stay). */
 export interface LostBuild {
   level: number;
-  /** Names of the weapons carried */
-  weapons: string[];
-  /** Passive items and modifiers taken, counted by rank */
-  upgrades: number;
+  /** Weapons carried, as icons with their level */
+  weapons: BuildIcon[];
+  /** Passive items carried, as icons with their level */
+  items: BuildIcon[];
+  /** Modifiers of the main weapon taken (level is always 1) */
+  modifiers: BuildIcon[];
   /** Areas cleared on this expedition */
   areas: number;
+  /** The stats the build had */
+  stats: PlayerStats;
+}
+
+export interface BuildIcon {
+  texture: string;
+  name: string;
+  level: number;
+  /** What it does, for the tooltip */
+  text: string;
 }
 
 /** HP restored by the fallback upgrade when everything is maxed */
@@ -247,6 +262,8 @@ export class GameScene extends Phaser.Scene {
   private endAfterMenu = false;
   /** DEV: "clear area" was pressed; the fight counts as won */
   private devCleared = false;
+  /** Embers caught in the earlier fights of this expedition (this fight's come on top) */
+  expeditionEmbersBefore = 0;
   /** Embers caught in this fight, with parts of an ember (Greed); `run.embers` is the whole number */
   private emberCount = 0;
   /** Level-ups in a row without a main weapon card (MAIN_WEAPON_OFFER) */
@@ -392,6 +409,7 @@ export class GameScene extends Phaser.Scene {
     // On an expedition the character keeps its build from the previous hex.
     const build = this.hexKey ? currentBuild(saved) : null;
     this.lanternLevel = saved.lanternLevel;
+    this.expeditionEmbersBefore = this.hexKey ? (saved.world.expedition?.embers ?? 0) : 0;
     this.hearthBonus = hearthBonus(saved.hearth);
     this.potions = new PotionSystem(saved.belt, now);
     // A fresh expedition starts with the main weapon chosen in the armory.
@@ -961,6 +979,7 @@ export class GameScene extends Phaser.Scene {
   override update(_time: number, deltaMs: number): void {
     if (!this.run.started || !this.run.alive) {
       this.player.stop();
+      this.healthBar.update(this.player.x, this.player.y, this.run.hp / this.run.stats.maxHp);
       this.updateGround();
       this.updateDeath();
       this.lantern.update(Math.min(deltaMs, 50) / 1000);
@@ -1419,6 +1438,7 @@ export class GameScene extends Phaser.Scene {
         outcome,
         build,
         this.herbs.loot,
+        this.run.embers,
       );
       finalSave = result.save;
       report = result.report;
@@ -1438,6 +1458,7 @@ export class GameScene extends Phaser.Scene {
       level: this.run.level,
       kills: this.run.kills,
       embers: this.run.embers,
+      expeditionEmbers: this.expeditionEmbersBefore + this.run.embers,
       herbsGathered: this.herbs.gatheredCount,
       herbsTotal: this.herbs.totalCount,
       save: finalSave,
@@ -1446,11 +1467,26 @@ export class GameScene extends Phaser.Scene {
         report?.outcome === 'fallen'
           ? {
               level: this.run.level,
-              weapons: Object.keys(this.run.loadout.weapons).map((id) => WEAPONS[id as WeaponId].name),
-              upgrades:
-                Object.values(this.run.loadout.passives).reduce((a, b) => a + (b ?? 0), 0) +
-                (this.run.loadout.modifiers?.length ?? 0),
+              weapons: (Object.keys(this.run.loadout.weapons) as WeaponId[]).map((id) => ({
+                texture: WEAPONS[id].texture,
+                name: WEAPONS[id].name,
+                text: WEAPONS[id].description,
+                level: this.run.loadout.weapons[id] ?? 1,
+              })),
+              items: (Object.keys(this.run.loadout.passives) as PassiveId[]).map((id) => ({
+                texture: PASSIVES[id].texture,
+                name: PASSIVES[id].name,
+                text: PASSIVES[id].description,
+                level: this.run.loadout.passives[id] ?? 1,
+              })),
+              modifiers: (this.run.loadout.modifiers ?? []).map((id) => ({
+                texture: MODIFIERS[id].texture,
+                name: MODIFIERS[id].name,
+                level: 1,
+                text: MODIFIERS[id].description,
+              })),
               areas: before.world.expedition?.areasCleared ?? 0,
+              stats: this.run.stats,
             }
           : null,
       newBestTime: time > before.bestTime,

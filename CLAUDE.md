@@ -63,7 +63,7 @@ src/
   logic/     Pure game logic (NO Phaser, tested): stats, XP, upgrades, spawning, segments, save data,
              hex math, seeded RNG, world generation, world progress, expeditions and journeys, footsteps,
              potions (brewing, belt, buffs), lantern pendulum physics, the death and rebirth timelines (`deathSequence`, `rebirth`) and the greeting when you wake up, merchant (embers, lanterns, recipes), the Hearth (ember upgrades), ring difficulty, horde steering and enemy behaviours (swarm, behaviors), the spawn director (waves, breathers, rings and walls), chests,
-             quests, deeds, device settings, fog noise, the scatter of ground details (`decor`), the walkable village (station zones, finding a way
+             quests, deeds, device settings, fog noise, the scatter of ground details (`decor`), the stat list for build overviews (`statLines`), the walkable village (station zones, finding a way
              around houses), the touch stick
   entities/  Pooled Phaser objects (Enemy, Projectile, Pickup)
   input/     InputState: one input layer for touch, keyboard, later gamepads

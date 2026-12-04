@@ -579,6 +579,9 @@ export class VillageScene extends Phaser.Scene {
    * when coming out of it, otherwise at the Nest (also when waking up after a fall). */
   private startPoint(): Point {
     if (this.data0.from === 'house') {
+      const back = this.registry.get('villageReturn') as Point | undefined;
+      this.registry.remove('villageReturn');
+      if (back) return back;
       const house = this.zones.find((z) => z.id === 'house');
       if (house) return center(house);
     }
@@ -733,6 +736,8 @@ export class VillageScene extends Phaser.Scene {
 
   /** Into the house: the stash and the belt (the menu village). */
   enterHouse(): void {
+    // Remember where the watchman stands: coming out again puts him back there, not at the door.
+    this.registry.set('villageReturn', this.feet());
     this.leave(() => this.scene.start('VillageMenu', {}));
   }
 
@@ -752,7 +757,7 @@ export class VillageScene extends Phaser.Scene {
     });
   }
 
-  private cancelWalk(): void {
+  cancelWalk(): void {
     this.path = null;
     this.target = null;
   }

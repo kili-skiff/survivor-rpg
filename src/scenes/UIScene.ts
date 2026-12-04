@@ -12,6 +12,7 @@ import type { InputState } from '../input/InputState';
 import { describeEarned } from '../logic/deeds';
 import type { Announcement } from '../logic/director';
 import { formatTime, xpToNext } from '../logic/progression';
+import { statLines } from '../logic/statLines';
 import { safeStorage } from '../logic/save';
 import { GOALS } from '../config/goals';
 import { goalCounter, goalLabel } from '../logic/goals';
@@ -527,11 +528,13 @@ export class UIScene extends Phaser.Scene {
     this.killsText.setText(`☠ ${run.kills}`);
     // Embers (once there is some) and herbs stack below the kills on the right.
     let rightY = this.killsText.y + this.killsText.height + 4 * u;
+    // Embers of the whole expedition, not just this fight.
+    const total = this.gs.expeditionEmbersBefore + run.embers;
     this.emberText
       .setFontSize(Math.round(13 * u))
-      .setText(run.embers > 0 ? embersText(run.embers) : '')
+      .setText(total > 0 ? embersText(total) : '')
       .setPosition(this.killsText.x, rightY);
-    if (run.embers > 0) rightY += this.emberText.height + 2 * u;
+    if (total > 0) rightY += this.emberText.height + 2 * u;
     this.herbText.setText(run.herbsTotal > 0 ? 'Herbs' : '').setPosition(this.killsText.x, rightY);
     this.drawHerbSlots(g);
 
@@ -1349,6 +1352,26 @@ export class UIScene extends Phaser.Scene {
         h,
         14 * u,
       );
+      // One-time cards: a dashed lightning-blue frame just inside, so they read as "acts now" at a glance.
+      if (option.kind === 'boon') {
+        const inset = (width + 3) * u;
+        const dash = 9 * u;
+        g.lineStyle(2 * u, 0x7dd3fc, 1);
+        const rx = x + inset;
+        const ry = y + inset;
+        const rw = w - inset * 2;
+        const rh = h - inset * 2;
+        for (let d = 0; d < rw; d += dash * 2) {
+          const l = Math.min(dash, rw - d);
+          g.lineBetween(rx + d, ry, rx + d + l, ry);
+          g.lineBetween(rx + d, ry + rh, rx + d + l, ry + rh);
+        }
+        for (let d = 0; d < rh; d += dash * 2) {
+          const l = Math.min(dash, rh - d);
+          g.lineBetween(rx, ry + d, rx, ry + d + l);
+          g.lineBetween(rx + rw, ry + d, rx + rw, ry + d + l);
+        }
+      }
     };
     // Common cards carry no rarity word; the others name theirs.
     const badge = card.rarity === 'common' ? card.badge : `${rarity.label} · ${card.badge}`;
@@ -1623,25 +1646,182 @@ export class UIScene extends Phaser.Scene {
     return 'Your expedition continues.';
   }
 
-  /** Lines of a block on the fall screen: a small title, then what it holds. Returns the next y. */
-  private fallenBlock(y: number, title: string, color: string, lines: string[]): number {
+  /** A small floating box with lines of text, centred on the screen; replaced by the next one. */
+  private fallenTip: Phaser.GameObjects.GameObject[] = [];
+  /** The chip whose tip is open, so a second tap on it closes it */
+  private fallenTipOwner: unknown = null;
+
+  private hideFallenTip(): void {
+    for (const o of this.fallenTip) o.destroy();
+    this.fallenTip = [];
+    this.fallenTipOwner = null;
+  }
+
+  /** Shows `lines` (one or two columns) as a box; `heading` is the first, bold line. */
+  private showFallenTip(heading: string, lines: string[], columns = 1): void {
+    this.hideFallenTip();
+    const { width: W, height: H } = this.scale;
+    const u = this.u;
+    const pad = 12 * u;
+    const colW = Math.min(columns === 1 ? 270 * u : 150 * u, (W - 40 * u) / columns);
+    const gap = 4 * u;
+    const head = this.text(0, 0, heading, 14, {
+      fontStyle: 'bold',
+      color: '#fcd9a8',
+      wordWrap: { width: colW * columns },
+    }).setOrigin(0.5, 0);
+    const per = Math.ceil(lines.length / columns);
+    // Lay the lines out first (they may wrap), so the box can be sized to them.
+    const items = lines.map((line, i) => {
+      const t = this.text(0, 0, line, 12, {
+        color: '#e5e7eb',
+        align: 'left',
+        wordWrap: { width: colW - 6 * u },
+      })
+        .setOrigin(0, 0)
+        .setDepth(61);
+      return { t, col: Math.floor(i / per) };
+    });
+    const colH = new Array<number>(columns).fill(0);
+    for (const it of items) colH[it.col] += it.t.height + gap;
+    const bodyH = Math.max(...colH);
+    const boxW = colW * columns + pad * 2;
+    const boxH = head.height + 8 * u + bodyH + pad * 2 - gap;
+    const x = W / 2 - boxW / 2;
+    const y = H / 2 - boxH / 2;
+    const g = this.add.graphics().setDepth(60);
+    g.fillStyle(0x0c0a14, 0.97).fillRoundedRect(x, y, boxW, boxH, 12 * u);
+    g.lineStyle(2 * u, COLORS.panelEdge, 1).strokeRoundedRect(x, y, boxW, boxH, 12 * u);
+    this.overlay.push(g);
+    // A tap on the box closes it too.
+    const close = this.add.zone(W / 2, H / 2, boxW, boxH).setDepth(62).setInteractive();
+    close.on('pointerdown', () => this.hideFallenTip());
+    this.overlay.push(close);
+    head.setPosition(W / 2, y + pad).setDepth(61);
+    this.fallenTip.push(g, head, close);
+    const cursor = new Array<number>(columns).fill(y + pad + head.height + 8 * u);
+    for (const it of items) {
+      it.t.setPosition(x + pad + it.col * colW, cursor[it.col]);
+      cursor[it.col] += it.t.height + gap;
+      this.fallenTip.push(it.t);
+    }
+  }
+
+  /**
+   * A chip on the fall screen: a small rounded box with an icon and/or a short label. Hover (mouse) or a tap
+   * or long press (touch) shows the detail box; leaving or tapping again hides it.
+   */
+  private fallenChip(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    opts: {
+      texture?: string;
+      label?: string;
+      level?: number;
+      color: number;
+      tip?: { heading: string; lines: string[]; columns?: number };
+    },
+  ): void {
+    const u = this.u;
+    const g = this.add.graphics().setDepth(51);
+    g.fillStyle(opts.color, 0.14).fillRoundedRect(x, y, w, h, 10 * u);
+    g.lineStyle(2 * u, opts.color, 0.9).strokeRoundedRect(x, y, w, h, 10 * u);
+    this.overlay.push(g);
+    let tx = x + w / 2;
+    if (opts.texture) {
+      const size = h - 12 * u;
+      const ix = opts.label ? x + 8 * u : x + w / 2 - size / 2;
+      const img = this.add
+        .image(ix, y + h / 2 - size / 2, opts.texture)
+        .setOrigin(0, 0)
+        .setDisplaySize(size, size)
+        .setDepth(52);
+      this.overlay.push(img);
+      if (opts.level !== undefined) {
+        const lv = this.text(ix + size, y + h / 2 + size / 2, String(opts.level), 10, {
+          fontStyle: 'bold',
+          stroke: '#000',
+          strokeThickness: 3,
+        }).setOrigin(1, 1);
+        lv.setDepth(53);
+      }
+      tx = x + 8 * u + size + (w - 16 * u - size) / 2;
+    }
+    if (opts.label) this.text(tx, y + h / 2, opts.label, 14, { fontStyle: 'bold' }).setDepth(52);
+    const tip = opts.tip;
+    if (!tip) return;
+    const zone = this.add
+      .zone(x + w / 2, y + h / 2, w, h)
+      .setDepth(54)
+      .setInteractive({ useHandCursor: true });
+    this.overlay.push(zone);
+    const show = () => {
+      this.fallenTipOwner = zone;
+      this.showFallenTip(tip.heading, tip.lines, tip.columns);
+      this.fallenTipOwner = zone;
+    };
+    zone.on('pointerover', (p: Phaser.Input.Pointer) => {
+      if (!p.wasTouch) show();
+    });
+    zone.on('pointerout', (p: Phaser.Input.Pointer) => {
+      if (!p.wasTouch && this.fallenTipOwner === zone) this.hideFallenTip();
+    });
+    zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!p.wasTouch) return;
+      if (this.fallenTipOwner === zone) this.hideFallenTip();
+      else show();
+    });
+  }
+
+  /** Lays chips out in centred rows; each entry is its width and a function that draws it. Returns the next y. */
+  private fallenRow(
+    y: number,
+    title: string,
+    color: string,
+    chips: { w: number; draw: (x: number, y: number, h: number) => void }[],
+  ): number {
     const { width: W } = this.scale;
     const u = this.u;
     const head = this.text(W / 2, y, title, 12, { fontStyle: 'bold', color }).setOrigin(0.5, 0);
-    y += head.height + 6 * u;
-    for (const line of lines) {
-      const t = this.text(W / 2, y, line, 16, {
-        color: '#e5e7eb',
-        wordWrap: { width: W - 56 * u },
-      }).setOrigin(0.5, 0);
-      y += t.height + 5 * u;
+    y += head.height + 8 * u;
+    const h = 40 * u;
+    const gap = 8 * u;
+    const maxW = W - this.sa.left - this.sa.right - 40 * u;
+    let line: typeof chips = [];
+    const flush = () => {
+      if (line.length === 0) return;
+      const total = line.reduce((a, c) => a + c.w, 0) + gap * (line.length - 1);
+      let x = W / 2 - total / 2;
+      for (const c of line) {
+        c.draw(x, y, h);
+        x += c.w + gap;
+      }
+      y += h + gap;
+      line = [];
+    };
+    for (const chip of chips) {
+      const used = line.reduce((a, c) => a + c.w, 0) + gap * line.length;
+      if (used + chip.w > maxW) flush();
+      line.push(chip);
     }
-    return y + 14 * u;
+    flush();
+    return y + 6 * u;
   }
 
-  /** The fall: black screen, what is gone and what stays, then back to the Nest. */
+  /** The fall: black screen, what is gone and what was caught, then back to the Nest. */
   private showFallen(info: RunEndInfo): void {
     this.beginOverlay('runend', 0.96);
+    this.fallenTip = [];
+    this.fallenTipOwner = null;
+    // A tap anywhere else (even on the black) closes an open tip; chips and the tip sit above it.
+    const backdrop = this.add
+      .zone(this.scale.width / 2, this.scale.height / 2, this.scale.width, this.scale.height)
+      .setDepth(50)
+      .setInteractive();
+    backdrop.on('pointerdown', () => this.hideFallenTip());
+    this.overlay.push(backdrop);
     const { width: W, height: H } = this.scale;
     const u = this.u;
     const wide = W > H * 1.3;
@@ -1656,34 +1836,102 @@ export class UIScene extends Phaser.Scene {
     this.text(W / 2, y, 'The Nest takes you back.', 14, { color: '#a1a1aa', fontStyle: 'italic' });
     y += (wide ? 26 : 38) * u;
 
-    const lost: string[] = [];
+    const lostColor = 0xfb7185;
+    const lost: { w: number; draw: (x: number, y: number, h: number) => void }[] = [];
     const build = info.lostBuild;
+    const chipW = 54 * u;
     if (build) {
-      const extras =
-        build.upgrades > 0 ? `, ${build.upgrades} ${build.upgrades === 1 ? 'upgrade' : 'upgrades'}` : '';
-      lost.push(`Level ${build.level}: ${build.weapons.join(', ')}${extras}`);
-      if (build.areas > 0)
-        lost.push(`${build.areas} ${build.areas === 1 ? 'area' : 'areas'} cleared on this road`);
+      const statLinesList = statLines(build.stats).map((l) => `${l.label}: ${l.value}`);
+      lost.push({
+        w: 78 * u,
+        draw: (x, cy, h) =>
+          this.fallenChip(x, cy, 78 * u, h, {
+            label: `Lv ${build.level}`,
+            color: lostColor,
+            tip: { heading: 'Your build', lines: statLinesList, columns: 2 },
+          }),
+      });
+      for (const icon of [...build.weapons, ...build.items]) {
+        lost.push({
+          w: chipW,
+          draw: (x, cy, h) =>
+            this.fallenChip(x, cy, chipW, h, {
+              texture: icon.texture,
+              level: icon.level,
+              color: lostColor,
+              tip: { heading: icon.name, lines: [`Level ${icon.level}`, icon.text] },
+            }),
+        });
+      }
+      for (const mod of build.modifiers) {
+        lost.push({
+          w: chipW,
+          draw: (x, cy, h) =>
+            this.fallenChip(x, cy, chipW, h, {
+              texture: mod.texture,
+              color: 0xc4b5fd,
+              tip: { heading: mod.name, lines: ['Modifier', mod.text] },
+            }),
+        });
+      }
     }
     const lostLoot = info.report?.lootLost ?? {};
-    if (lootCount(lostLoot) > 0) lost.push(describeLoot(lostLoot));
-    y = this.fallenBlock(y, 'LOST', '#fb7185', lost.length > 0 ? lost : ['Nothing: you carried little']);
+    if (lootCount(lostLoot) > 0) {
+      const text = describeLoot(lostLoot);
+      lost.push({
+        w: 70 * u,
+        draw: (x, cy, h) =>
+          this.fallenChip(x, cy, 70 * u, h, {
+            label: `${lootCount(lostLoot)} loot`,
+            color: lostColor,
+            tip: { heading: 'Lost loot', lines: text.split(', ') },
+          }),
+      });
+    }
+    y = this.fallenRow(y, 'LOST', '#fb7185', lost);
 
-    const kept: string[] = [];
-    if (info.embers > 0) kept.push(`${embersText(info.embers)} caught`);
+    const keptColor = 0x86efac;
+    const kept: { w: number; draw: (x: number, y: number, h: number) => void }[] = [];
+    if (info.expeditionEmbers > 0) {
+      const label = embersText(info.expeditionEmbers);
+      kept.push({
+        w: 124 * u,
+        draw: (x, cy, h) =>
+          this.fallenChip(x, cy, 124 * u, h, {
+            label,
+            color: keptColor,
+            tip: {
+              heading: 'Embers caught',
+              lines: [`This expedition: ${info.expeditionEmbers}`, `Last fight: ${info.embers}`],
+            },
+          }),
+      });
+    }
     const savedLoot = info.report?.lootKept ?? {};
-    if (lootCount(savedLoot) > 0) kept.push(describeLoot(savedLoot));
-    kept.push('Hearth upgrades, weapons and deeds');
-    y = this.fallenBlock(y, 'KEPT', '#86efac', kept);
+    if (lootCount(savedLoot) > 0) {
+      const text = describeLoot(savedLoot);
+      kept.push({
+        w: 90 * u,
+        draw: (x, cy, h) =>
+          this.fallenChip(x, cy, 90 * u, h, {
+            label: `${lootCount(savedLoot)} saved`,
+            color: keptColor,
+            tip: { heading: 'Saved loot', lines: text.split(', ') },
+          }),
+      });
+    }
+    if (kept.length > 0) y = this.fallenRow(y, 'KEPT', '#86efac', kept);
 
+    const cleared = info.lostBuild?.areas ?? 0;
+    const areas = cleared > 0 ? `  ·  ${cleared} ${cleared === 1 ? 'area' : 'areas'} cleared` : '';
     const stats = this.text(
       W / 2,
-      y,
-      `Time ${formatTime(info.time)}  ·  ${info.kills} kills${info.newBestTime ? '  ·  New best time!' : ''}`,
+      y + 6 * u,
+      `Time ${formatTime(info.time)}  ·  ${info.kills} kills${areas}${info.newBestTime ? '  ·  New best time!' : ''}`,
       13,
       { color: '#a1a1aa' },
     ).setOrigin(0.5, 0);
-    y += stats.height;
+    y += 6 * u + stats.height;
     const buttonY = Math.min(Math.max(y + 54 * u, H * 0.74), H - this.sa.bottom - 34 * u);
     this.button(W / 2, buttonY, this.isTouch ? 'Return to the Nest' : 'To the Nest (Enter)', () =>
       this.gs.returnToMap(),
@@ -1762,7 +2010,13 @@ export class UIScene extends Phaser.Scene {
       `Level  ${info.level}`,
       `Kills  ${info.kills}`,
       ...(info.herbsTotal > 0 ? [`Herbs  ${info.herbsGathered} / ${info.herbsTotal}`] : []),
-      ...(info.embers > 0 ? [`Embers  ${info.embers}`] : []),
+      ...(info.expeditionEmbers > 0
+        ? [
+            info.expeditionEmbers > info.embers
+              ? `Embers  ${info.embers}  (${info.expeditionEmbers} this expedition)`
+              : `Embers  ${info.embers}`,
+          ]
+        : []),
     ];
     const block = this.text(W / 2, y, stats.join(wide ? '   ·   ' : '\n'), wide ? 17 : 20, {
       lineSpacing: 10 * u,

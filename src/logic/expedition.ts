@@ -30,6 +30,8 @@ export interface Expedition {
   path: string[];
   /** Sideways steps taken in the ring you are in (the dark closes behind you); starts again in each new ring */
   sidewaysSteps: number;
+  /** Embers caught in the fights of this expedition so far (they are in the stash already; this is the tally) */
+  embers: number;
 }
 
 /** The longest path kept; older steps drop off the start so a very long expedition cannot bloat the save. */
@@ -44,6 +46,7 @@ export function startExpedition(fromKey: string): Expedition {
     cleared: [],
     path: [fromKey],
     sidewaysSteps: 0,
+    embers: 0,
   };
 }
 
@@ -187,6 +190,8 @@ export function parseExpedition(raw: unknown): Expedition | null {
     path: Array.isArray(d.path) ? d.path.filter((k): k is string => typeof k === 'string') : [],
     // Added in version 20: missing in older saves.
     sidewaysSteps: isNumber(d.sidewaysSteps) ? Math.max(0, Math.floor(d.sidewaysSteps)) : 0,
+    // Added in version 21: missing in older saves.
+    embers: isNumber(d.embers) ? Math.max(0, Math.floor(d.embers)) : 0,
   };
 }
 

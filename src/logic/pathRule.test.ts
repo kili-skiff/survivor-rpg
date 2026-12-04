@@ -11,7 +11,7 @@ import {
   sidewaysLimit,
   stepAllowed,
 } from './pathRule';
-import { emptySave, migrate, type SaveData } from './save';
+import { emptySave, migrate, SAVE_VERSION, type SaveData } from './save';
 import { createStartLoadout } from './stats';
 import { blockedBecause, isDeadEnd, lightWatchfire, travelKind, walkTo } from './worldProgress';
 import { generateWorld } from './worldgen';
@@ -167,6 +167,6 @@ describe('saves', () => {
     delete old.sidewaysSteps;
     expect(parseExpedition(old)?.sidewaysSteps).toBe(0);
     const save = migrate({ ...emptySave(), version: 19 });
-    expect(save.version).toBe(20);
+    expect(save.version).toBe(SAVE_VERSION);
   });
 });

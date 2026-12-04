@@ -73,6 +73,8 @@ export function finishFight(
   outcome: RunOutcome,
   build: ExpeditionBuild,
   gained: Loot,
+  /** Embers caught in this fight (already banked; added to the expedition's tally) */
+  embers = 0,
 ): { save: SaveData; report: FightReport } {
   const expedition = save.world.expedition ?? startExpedition(save.world.position);
   const loot = addLoot(expedition.loot, gained);
@@ -128,6 +130,7 @@ export function finishFight(
           ...expedition,
           build: nextBuild,
           loot,
+          embers: expedition.embers + embers,
           areasCleared: expedition.areasCleared + 1,
           cleared: expedition.cleared.includes(key) ? expedition.cleared : [...expedition.cleared, key],
           path: extendPath(expedition.path, key),

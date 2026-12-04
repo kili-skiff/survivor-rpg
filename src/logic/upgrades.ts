@@ -278,7 +278,7 @@ export function describeUpgrade(option: UpgradeOption, loadout?: Loadout): Upgra
       const def = BOON_DEFS[option.id];
       return {
         title: def.name,
-        badge: 'ONE-TIME',
+        badge: '⚡ INSTANT',
         text: def.description,
         texture: def.texture,
         rarity: def.rarity,

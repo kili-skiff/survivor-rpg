@@ -131,6 +131,8 @@ export class VillageMenuScene extends Phaser.Scene {
     const wide = W > H * 1.3;
     const left = this.sa.left + 16 * u;
     const right = W - this.sa.right - 16 * u;
+    // In the walkable village a ✕ sits in the top right corner; only the test buttons make room for it.
+    const devRight = this.canWalk() ? right - 44 * u : right;
 
     // Warm light in the middle of the dark: the village is the safe place.
     const glow = this.track(this.add.graphics());
@@ -141,22 +143,23 @@ export class VillageMenuScene extends Phaser.Scene {
     }
 
     let y = this.sa.top + 18 * u;
+    if (this.canWalk()) this.closeX(right - 20 * u, y + 14 * u);
     this.text(left, y, 'VILLAGE', 26, { fontStyle: 'bold', color: css(COLORS.accent) });
     // DEV: test buttons; in landscape side by side, in portrait stacked.
     if (isDevMode()) {
-      const herbsBtn = this.devButton(right, y + 4 * u);
+      const herbsBtn = this.devButton(devRight, y + 4 * u);
       // The test arena: left of the herbs button (in landscape left of "reset save" too).
       let arenaRight = herbsBtn.x - herbsBtn.width - 10 * u;
       if (SHOW_RESET_BUTTON || isDevMode()) {
         if (wide) {
           const reset = this.resetButton(arenaRight, y + 4 * u);
           arenaRight = reset.x - reset.width - 10 * u;
-        } else this.resetButton(right, y + 40 * u);
+        } else this.resetButton(devRight, y + 40 * u);
       }
       this.arenaButton(arenaRight, y + 4 * u);
-      this.statsButton(wide ? arenaRight - 120 * u : right, y + (wide ? 4 : 76) * u); // DEV: expedition stats
+      this.statsButton(wide ? arenaRight - 120 * u : devRight, y + (wide ? 4 : 76) * u); // DEV: expedition stats
     } else if (SHOW_RESET_BUTTON) {
-      this.resetButton(right, y + 4 * u);
+      this.resetButton(devRight, y + 4 * u);
     }
     y += 34 * u;
     const sub = this.text(left, y, `${plural(this.save.segmentsCleared, 'area')} cleared · `, 12, {
@@ -197,14 +200,8 @@ export class VillageMenuScene extends Phaser.Scene {
       this.drawStations(left, potionsBottom + gap, right, bottom);
     }
     const by = H - this.sa.bottom - 16 * u - buttonH / 2;
-    if (this.canWalk()) {
-      // Back out into the walkable village, or straight off to the map.
-      const bw = Math.min(200 * u, (right - left - gap) / 2);
-      this.button(W / 2 - gap / 2 - bw / 2, by, 'Outside', () => this.goOutside(), bw, true);
-      this.button(W / 2 + gap / 2 + bw / 2, by, 'Set out', () => this.setOut(), bw);
-    } else {
-      this.button(W / 2, by, 'Set out', () => this.setOut());
-    }
+    // In the walkable village the ✕ in the corner is the way out; without it the menu is the whole village.
+    if (!this.canWalk()) this.button(W / 2, by, 'Set out', () => this.setOut());
 
     this.panel?.destroy();
     this.panel = null;
@@ -554,6 +551,28 @@ export class VillageMenuScene extends Phaser.Scene {
   }
 
   /** Back out of the house into the walkable village. */
+  /** A ✕ like the one on the panels: back out into the village, where you came in. */
+  private closeX(x: number, y: number): void {
+    const u = this.u;
+    this.track(
+      this.add
+        .text(x, y, '✕', {
+          fontFamily: FONT,
+          fontSize: `${Math.round(22 * u)}px`,
+          fontStyle: 'bold',
+          color: '#d4d4d8',
+        })
+        .setOrigin(0.5),
+    );
+    const zone = this.track(
+      this.add
+        .zone(x, y, 48 * u, 48 * u)
+        .setDepth(10)
+        .setInteractive({ useHandCursor: true }),
+    );
+    zone.on('pointerup', () => this.goOutside());
+  }
+
   private goOutside(): void {
     this.scene.start('Village', { from: 'house' } satisfies VillageSceneData);
   }
