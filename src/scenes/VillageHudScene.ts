@@ -440,8 +440,14 @@ export class VillageHudScene extends Phaser.Scene {
           rowH,
           () => {
             this.menuOpen = false;
-            this.world.walkTo(item.id);
-            this.build();
+            if (item.id === 'gate') {
+              this.world.walkTo('gate');
+              this.build();
+            } else {
+              // Shortcut: the panel opens right away, no walk to the place first.
+              this.world.cancelWalk();
+              this.open(item.id);
+            }
           },
           4,
         );

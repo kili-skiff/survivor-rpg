@@ -752,7 +752,7 @@ export class VillageScene extends Phaser.Scene {
     });
   }
 
-  private cancelWalk(): void {
+  cancelWalk(): void {
     this.path = null;
     this.target = null;
   }
