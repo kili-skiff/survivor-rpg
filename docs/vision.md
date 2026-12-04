@@ -484,6 +484,7 @@ up one by one.
 - **Light matters:** the player carries a light, torches and watchfires are islands of light in the dark.
   Light radius could become a stat (potions, lanterns, ember upgrades), and enemies could be more dangerous in darkness.
 - **Story in the background:** short lines, item texts and places instead of cutscenes (see lore.md).
+- **Fight ground** (built, `config/decor.ts`): each biome's ground tile is broken up by large soft patches and by details scattered over it (plants, stones, bones, puddles, stumps, graves ...), placed from the hex's seed so a hex always looks the same. Muted and dark on purpose: nothing may be mistaken for pickups, herbs or enemies. Later: taller things with depth sorting, per-biome ground variants (paths, water edges).
 - **Perspective: 3/4 top-down** (decided). Readable on phones, the usual view for survivors-likes, and
   far more art is available for it than for isometric (which needs every character in 8 directions).
 - **Art in steps:** free art first (LPC characters, darkened to fit the night), replaced later by
