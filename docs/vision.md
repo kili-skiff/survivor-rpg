@@ -122,7 +122,8 @@ playable in the fight area (e.g. walking up to a shrine), or a mix.
   30 embers at the merchant, carry up to 3)
   (bought with embers), which brings you home with everything you carry. In a fight the feather
   is a way out too (built): tap it and stand still for 2 seconds (`FEATHER_FLIGHT.channelMs`) while
-  the fight goes on; moving, dashing or taking a hit breaks it off and keeps the feather. If it burns you wake in
+  the fight goes on; each hit taken throws it back by 0.5 s
+  (`hitSetbackMs`); moving or dashing breaks it off and keeps the feather. If it burns you wake in
   the village with everything you carry, this fight's herbs too; the hex stays unclear and the
   expedition is over. Not in the dev arena.
 - **Finds only count once you are home:** weapon fragments and seeds are the things worth bringing

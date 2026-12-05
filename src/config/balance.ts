@@ -275,11 +275,14 @@ export const LANTERN = {
 
 /**
  * A Phoenix Feather burnt in the middle of a fight: you stand still while it burns (your weapons go on), then
- * you wake up in the village with everything you carry. Moving breaks it off and the feather stays.
+ * you wake up in the village with everything you carry. Moving breaks it off and the feather stays;
+ * a hit only throws it back.
  */
 export const FEATHER_FLIGHT = {
   /** How long the feather burns before it takes you home (ms) */
   channelMs: 2000,
   /** Moving the stick or keys further than this breaks the ritual off (0..1) */
   cancelMove: 0.2,
+  /** A hit taken while it burns throws it back this far (ms); it never breaks it off */
+  hitSetbackMs: 500,
 };

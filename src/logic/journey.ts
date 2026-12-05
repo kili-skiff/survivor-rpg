@@ -208,6 +208,14 @@ export function canFleeWithFeather(save: SaveData, onExpedition: boolean): boole
   return onExpedition && save.feathers > 0;
 }
 
+/**
+ * A hit while the feather burns throws it back by `setbackMs`, never below the start: `since` is when it
+ * began burning, `now` the fight clock; returns the new start.
+ */
+export function featherAfterHit(since: number, now: number, setbackMs: number): number {
+  return Math.min(now, since + setbackMs);
+}
+
 /** Moving further than `FEATHER_FLIGHT.cancelMove` breaks the burning feather off. */
 export function breaksFeather(moveX: number, moveY: number, threshold: number): boolean {
   return Math.hypot(moveX, moveY) > threshold;

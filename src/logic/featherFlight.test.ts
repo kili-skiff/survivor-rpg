@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FEATHER_FLIGHT } from '../config/balance';
 import type { ExpeditionBuild } from './expedition';
-import { breaksFeather, canFleeWithFeather, finishFight } from './journey';
+import { breaksFeather, canFleeWithFeather, featherAfterHit, finishFight } from './journey';
 import { emptySave, type SaveData } from './save';
 import { createStartLoadout } from './stats';
 import { generateWorld } from './worldgen';
@@ -47,5 +47,12 @@ describe('a Phoenix Feather in the middle of a fight', () => {
     expect(breaksFeather(0, 0, t)).toBe(false);
     expect(breaksFeather(0.1, 0.1, t)).toBe(false);
     expect(breaksFeather(1, 0, t)).toBe(true);
+  });
+
+  it('a hit throws the burn back by the setback, never below the start', () => {
+    // Burning since 1000, now at 2500: 1.5 s done, a hit leaves 1 s.
+    expect(featherAfterHit(1000, 2500, 500)).toBe(1500);
+    // Only 0.2 s done: back to the start, not before it.
+    expect(featherAfterHit(1000, 1200, 500)).toBe(1200);
   });
 });

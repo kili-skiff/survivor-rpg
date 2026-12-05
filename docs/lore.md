@@ -53,8 +53,9 @@ explaining. The villagers greet you when you wake.
 
 A **Phoenix Feather** does the same without dying: after a won fight it burns up, and you wake in
 the Nest with everything you carried. It also works in the middle of a fight, but slowly: you
-stand still in its flame for two heartbeats while the darkness keeps coming. Step out of the fire,
-or take a blow, and it dies down, and the feather is still yours. The hex you fled stays dark.
+stand still in its flame for two heartbeats while the darkness keeps coming. Every blow you take
+makes the flame falter and costs time. Step out of the fire and it dies down, and the feather is
+still yours. The hex you fled stays dark.
 
 ## Embers
 

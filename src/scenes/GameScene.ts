@@ -46,6 +46,7 @@ import { applyBuffs, damageTakenMultiplier } from '../logic/potions';
 import {
   breaksFeather,
   canFleeWithFeather,
+  featherAfterHit,
   currentBuild,
   finishFight,
   goHome,
@@ -1311,8 +1312,9 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.herbs.interrupt();
-    // A hit breaks a burning feather off, like moving; the feather is kept.
-    this.cancelFeather();
+    // A hit throws a burning feather back (it does not break it off; moving does).
+    if (this.featherSince !== null)
+      this.featherSince = featherAfterHit(this.featherSince, this.clock, FEATHER_FLIGHT.hitSetbackMs);
     const thorns = this.run.stats.thorns;
     if (thorns > 0) this.enemies.damage(e, thorns, 0, 0, '#a3e635');
     const dmg = damageAfterArmor(e.damage, this.run.stats.armor) * damageTakenMultiplier(this.potions.active);
