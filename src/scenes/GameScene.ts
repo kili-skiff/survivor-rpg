@@ -190,8 +190,8 @@ export interface LostBuild extends BuildSummary {
   stats: PlayerStats;
 }
 
-/** From the watchman's middle down to his feet (px), where the burning feather's ring lies */
-const FEATHER_FEET_Y = 16;
+/** From the watchman's middle down to his feet, as a share of his sprite's height: where the feather's ring lies */
+const FEATHER_FEET = 0.42;
 
 /** HP restored by the fallback upgrade when everything is maxed */
 const FULL_LOADOUT_HEAL = 50;
@@ -968,7 +968,7 @@ export class GameScene extends Phaser.Scene {
       return false;
     }
     const progress = this.featherProgress() ?? 0;
-    const feet = { x: this.player.x, y: this.player.y + FEATHER_FEET_Y };
+    const feet = { x: this.player.x, y: this.player.y + this.player.sprite.displayHeight * FEATHER_FEET };
     this.featherFx?.update(feet.x, feet.y, progress, dt);
     if (progress < 1) return false;
     this.featherSince = null;
@@ -988,7 +988,7 @@ export class GameScene extends Phaser.Scene {
       cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
         this.scene.stop('UI');
         const data: VillageSceneData = {
-          arrival: { reason: 'returned', kept: lootGained(before.stash, after.stash), lost: {} },
+          arrival: { reason: 'feather', kept: lootGained(before.stash, after.stash), lost: {} },
         };
         this.scene.start('Village', data);
       });

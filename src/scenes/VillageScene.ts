@@ -231,8 +231,9 @@ export class VillageScene extends Phaser.Scene {
     cam.startFollow(this.player.sprite, true, 0.18, 0.18);
     this.onResize();
     this.scale.on('resize', this.onResize, this);
-    // After a fall the watchman rises from the Nest's fire first; the HUD comes when that is over.
-    if (this.data0.arrival?.reason === 'fallen') this.beginRebirth(start);
+    // After a fall, or a burnt Phoenix Feather, the watchman rises from the Nest's fire first; the HUD comes after.
+    const reason = this.data0.arrival?.reason;
+    if (reason === 'fallen' || reason === 'feather') this.beginRebirth(start);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
       this.input.off('pointerdown', this.skipRebirth, this);

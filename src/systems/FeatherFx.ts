@@ -65,11 +65,14 @@ export class FeatherFx {
       this.flames.emitParticleAt(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.5, 1);
     }
     const g = this.ring.clear();
-    const rx = 26;
-    const ry = 13;
-    g.lineStyle(2, 0x000000, 0.35).strokeEllipse(x, y, rx * 2, ry * 2);
+    const rx = 24;
+    const ry = 10;
+    // A glowing disc on the ground under him, and a dim track the ring fills along.
+    g.fillStyle(0xff8a30, 0.12 + 0.2 * p).fillEllipse(x, y, rx * 2, ry * 2);
+    g.lineStyle(5, 0x000000, 0.45).strokeEllipse(x, y, rx * 2, ry * 2);
+    g.lineStyle(2, 0xffb050, 0.35).strokeEllipse(x, y, rx * 2, ry * 2);
     // The ring fills clockwise from the top as the feather burns.
-    g.lineStyle(3, 0xffb050, 0.95);
+    g.lineStyle(3, 0xffd27a, 1);
     g.beginPath();
     const steps = 40;
     for (let i = 0; i <= Math.round(steps * p); i++) {
@@ -82,9 +85,9 @@ export class FeatherFx {
     g.strokePath();
     const size = 50 + 90 * p;
     this.glow
-      .setPosition(x, y - 14)
+      .setPosition(x, y - 18)
       .setDisplaySize(size, size)
-      .setAlpha(0.1 + 0.25 * p);
+      .setAlpha(0.06 + 0.16 * p);
   }
 
   /** Broken off or done: the ring and glow go, flames already in the air fade out by themselves. */
