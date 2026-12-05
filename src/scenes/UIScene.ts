@@ -13,7 +13,6 @@ import { describeEarned } from '../logic/deeds';
 import type { Announcement } from '../logic/director';
 import { formatTime, xpToNext } from '../logic/progression';
 import { statLines } from '../logic/statLines';
-import { summarizeBuild } from '../logic/buildSummary';
 import { safeStorage } from '../logic/save';
 import { GOALS } from '../config/goals';
 import { goalCounter, goalLabel } from '../logic/goals';
@@ -30,6 +29,7 @@ import { devMainWeapon, devUpgradeList } from '../dev/devLogic'; // DEV:
 import { devButtonStyle, isDevMode } from '../dev/devMode'; // DEV:
 import { copyExpeditionStats, copyToast } from '../dev/expeditionStatsStore'; // DEV:
 import { safeArea, viewportSize, type SafeArea } from '../ui/display';
+import { BuildPanel } from '../panels/BuildPanel';
 import { ChipBoard, type ChipSlot } from '../ui/ChipBoard';
 import { COLORS, css, FONT } from '../ui/theme';
 import type { GameScene, RunEndInfo } from './GameScene';
@@ -1604,86 +1604,24 @@ export class UIScene extends Phaser.Scene {
   /** The build page of the pause menu: weapons, items and modifiers as chips with tips, and the stats. */
   private showBuildPage(): void {
     this.beginOverlay('pause', 0.94);
-    const board = this.chipBoard();
-    board.attachBackdrop();
-    const { width: W, height: H } = this.scale;
-    const u = this.u;
-    const wide = W > H * 1.3;
-    const left = this.sa.left + 16 * u;
-    const right = W - this.sa.right - 16 * u;
-    const top = this.sa.top + 12 * u;
-    this.text(W / 2, top + 20 * u, 'Your build', wide ? 24 : 28, {
-      fontStyle: 'bold',
-      color: css(COLORS.accent),
-    });
-    // ✕ back to the pause menu, like on the village panels.
-    this.text(right - 12 * u, top + 20 * u, '✕', 22, { fontStyle: 'bold', color: '#d4d4d8' });
-    const back = this.add
-      .zone(right - 12 * u, top + 20 * u, 48 * u, 48 * u)
-      .setDepth(55)
-      .setInteractive({ useHandCursor: true });
-    back.on('pointerup', () => {
-      this.pauseView = 'main';
-      this.showPause();
-    });
-    this.overlay.push(back);
-
-    const build = summarizeBuild(this.gs.run.loadout);
-    const stats = statLines(this.gs.run.stats);
-    const half = (left + right) / 2;
-    // Landscape: chips on the left, stats on the right; portrait: chips on top, stats below.
-    const chipRegion = wide ? { left, right: half - 10 * u } : { left, right };
-    let y = top + 56 * u;
-    const weapons = build.weapons.map((w) => board.iconSlot(w, 0xfcd34d));
-    y = board.row(y, 'WEAPONS', '#fcd34d', weapons, chipRegion);
-    y = board.row(
-      y,
-      'SKILLS',
-      '#7dd3fc',
-      build.skills.map((k) => board.iconSlot(k, 0x7dd3fc)),
-      chipRegion,
+    this.buildPanel?.destroy();
+    this.buildPanel = new BuildPanel(
+      this,
+      { width: this.scale.width, height: this.scale.height, u: this.u, sa: this.sa },
+      {
+        loadout: this.gs.run.loadout,
+        stats: this.gs.run.stats,
+        // The panel's objects belong to the overlay, which clears them with everything else.
+        adopt: (o) => this.overlay.push(o),
+        onClose: () => {
+          this.pauseView = 'main';
+          this.showPause();
+        },
+      },
     );
-    if (build.items.length > 0)
-      y = board.row(
-        y,
-        'ITEMS',
-        '#fda4af',
-        build.items.map((i) => board.iconSlot(i, 0xfb7185)),
-        chipRegion,
-      );
-    if (build.modifiers.length > 0)
-      y = board.row(
-        y,
-        'MODIFIERS',
-        '#c4b5fd',
-        build.modifiers.map((m) => board.iconSlot(m, 0xc4b5fd, 'Modifier')),
-        chipRegion,
-      );
-    if (build.items.length === 0 && build.modifiers.length === 0)
-      this.text(chipRegion.left + (chipRegion.right - chipRegion.left) / 2, y + 6 * u, 'No items yet', 13, {
-        color: '#a1a1aa',
-      });
-
-    // Stats in two columns: the label on the left, the value on the right.
-    const area = wide ? { left: half + 10 * u, right } : { left, right };
-    const sy = wide ? top + 56 * u : y + 10 * u;
-    this.text((area.left + area.right) / 2, sy, 'STATS', 12, {
-      fontStyle: 'bold',
-      color: '#fcd9a8',
-    }).setOrigin(0.5, 0);
-    const colGap = 16 * u;
-    const colW = (area.right - area.left - colGap) / 2;
-    const per = Math.ceil(stats.length / 2);
-    const lineH = Math.min(22 * u, (H - sy - 40 * u - this.sa.bottom) / per);
-    stats.forEach((line, i) => {
-      const col = Math.floor(i / per);
-      const row = i % per;
-      const x = area.left + col * (colW + colGap);
-      const ly = sy + 22 * u + row * lineH;
-      this.text(x, ly, line.label, 12, { color: '#d4d4d8', align: 'left' }).setOrigin(0, 0);
-      this.text(x + colW, ly, line.value, 12, { fontStyle: 'bold', align: 'right' }).setOrigin(1, 0);
-    });
   }
+
+  private buildPanel: BuildPanel | null = null;
 
   private showPause(): void {
     if (this.pauseView === 'build') {

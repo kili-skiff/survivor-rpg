@@ -72,7 +72,7 @@ src/
     skills/    active skills (e.g. Frost Nova)
     PlayerController, PlayerHealthBar (small bar under the player's feet), LanternSystem (the carried lantern, also its going out and lighting again), RebirthFx (the burst of fire in the Nest when the watchman wakes up), GroundDecor (plants, stones and bones scattered over the fight ground, placed by `logic/decor.ts`), EnemySystem, PickupSystem, HerbSystem, PotionSystem, LightingSystem,
     DamageNumbers, VillageAmbience (sparks, smoke, bats and fog in the walkable village)
-  panels/    Village panels (CauldronPanel, MerchantPanel, DeedsPanel, ArmoryPanel, HearthPanel, DialoguePanel): drawn on top of any scene,
+  panels/    Village panels (CauldronPanel, MerchantPanel, DeedsPanel, ArmoryPanel, HearthPanel, DialoguePanel) and the build page (BuildPanel: weapons, skills, items and stats; used by the fight's pause menu and the map's menu) and MenuPanel (a pause-style list of buttons): drawn on top of any scene,
              logic lives in logic/
   scenes/    Boot (placeholder graphics), WorldMap (hex map, travel), Village (the walkable village: map,
              walking, night light) with VillageHud on top (menu of places, station button, touch stick, panels),
@@ -215,7 +215,7 @@ weapon, ores and the blacksmith.
 ### Later
 
 - [x] Fight ground details: 30 plants, stones, bones and more in 3 variants each per biome (`scripts/ground/build_decor.py`, atlas `decor.png`), scattered by seed per chunk of ground so a hex looks the same every time (`logic/decor.ts`, `config/decor.ts`, `systems/GroundDecor.ts`, pooled), and soft dark and light patches over the tiles that hide the repeat. Flat details only, no collision; tall things (bushes, trees) with depth sorting may follow
-- [ ] Richer expedition panel on the map: health bar and the collected weapons, items and skills
+- [x] Richer expedition panel on the map: a menu button (☰, top right) opens a menu with Resume, "Build & stats" (the expedition's weapons, skills, items, modifiers and stats, `panels/BuildPanel.ts`; before setting out, what you would set out with) and the device settings (skill side, night light, health bar); Esc toggles it
 - [ ] Walkable village: house, garden, cauldron, merchant, blacksmith as places to walk to. Built so far: a first
       village from LPC art (prototype houses, to be replaced; `scripts/village/`), walking with keys or the touch
       stick, houses and fences in the way, night light, a menu of places (top right) that walks you to one and opens its
