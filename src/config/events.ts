@@ -86,8 +86,9 @@ export const EVENT_RULES = {
     sneakEmberDrops: 3,
     /** The beast that sleeps there; woken it fights as an elite of this kind */
     beast: 'brute' as EnemyId,
-    /** Waking it: it fights with this many times an elite's health, and leaves a chest and embers */
-    hpMul: 3,
+    /** Waking it: it fights with this many times an elite's health (a colossus elite is already very tough), and
+     * leaves a chest and embers */
+    hpMul: 0.6,
     wakeEmberDrops: 12,
   },
 } as const;
