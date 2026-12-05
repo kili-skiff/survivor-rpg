@@ -51,6 +51,9 @@ interface PotionButton {
 const FIRE_HINT_COLOR = 0xfb923c;
 const SURGE_COLOR = 0xff6a6a;
 
+/** How long "Give up" must be held, so a stray tap never ends the expedition (ms) */
+const GIVE_UP_HOLD_MS = 1000;
+
 type OverlayKind = 'none' | 'levelup' | 'pause' | 'runend' | 'chest';
 
 /** Every upgrade icon, for the spinning reels of a treasure chest */
@@ -1643,7 +1646,7 @@ export class UIScene extends Phaser.Scene {
       this.pauseView = 'build';
       this.showPause();
     };
-    const hint = 'Giving up ends the expedition, like falling.';
+    const hint = 'Hold "Give up" to end the expedition, like falling.';
     if (W > H * 1.3) {
       // Landscape: game actions on the left, settings on the right.
       // The block runs from the title (70 above) to the hint (178 below): centred on the screen.
@@ -1653,7 +1656,7 @@ export class UIScene extends Phaser.Scene {
       const rx = W / 2 + 115 * u;
       this.button(lx, y, 'Resume', resume);
       this.button(lx, y + 64 * u, 'Build & stats', buildPage, false);
-      this.button(lx, y + 128 * u, 'Give up', giveUp, false);
+      this.button(lx, y + 128 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
       this.button(rx, y, `Skills: ${side} side`, skills, false);
       this.button(rx, y + 64 * u, `Night light: ${light}`, lighting, false);
       this.button(rx, y + 128 * u, `Health bar: ${bar}`, healthBar, false);
@@ -1668,7 +1671,7 @@ export class UIScene extends Phaser.Scene {
     this.button(W / 2, y + 128 * u, `Skills: ${side} side`, skills, false);
     this.button(W / 2, y + 192 * u, `Night light: ${light}`, lighting, false);
     this.button(W / 2, y + 256 * u, `Health bar: ${bar}`, healthBar, false);
-    this.button(W / 2, y + 320 * u, 'Give up', giveUp, false);
+    this.button(W / 2, y + 320 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
     this.text(W / 2, y + 362 * u, hint, 12, { color: '#a1a1aa' });
   }
 
