@@ -9,7 +9,7 @@ import { FIRE_QUEST, TOWER_QUEST, VILLAGERS } from '../config/quests';
 import { DialoguePanel } from '../panels/DialoguePanel';
 import { herbForecast } from '../logic/herbs';
 import {
-  acceptFireQuest,
+  acceptFireGifts,
   questGoals,
   questMarked,
   questRevealed,
@@ -368,9 +368,14 @@ export class WorldMapScene extends Phaser.Scene {
         color: elder.color,
         text: FIRE_QUEST.elder.offered,
         opaque: true,
-        buttons: [
-          { label: 'Take the lantern', icon: 'lantern-0', primary: true, onClick: () => this.acceptFire() },
-        ],
+        rewards: {
+          title: 'You receive',
+          items: [
+            { icon: 'lantern-0', label: 'Lantern' },
+            { icon: 'icon-feather', label: 'Phoenix Feather' },
+          ],
+        },
+        buttons: [{ label: 'Take the gifts', primary: true, onClick: () => this.acceptFire() }],
       },
     );
     // The map camera zooms and scrolls; the panel belongs to the HUD camera only.
@@ -381,7 +386,7 @@ export class WorldMapScene extends Phaser.Scene {
   private acceptFire(): void {
     this.introPanel?.destroy();
     this.introPanel = null;
-    this.commit({ ...this.save, quests: acceptFireQuest(this.save.quests) });
+    this.commit(acceptFireGifts(this.save));
     // The map opens from the dark.
     this.cameras.main.fadeIn(600, 12, 10, 18);
     this.hudCam.fadeIn(600, 12, 10, 18);

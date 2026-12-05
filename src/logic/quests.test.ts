@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { EMBER_KEY, PHOENIX_FEATHER } from '../config/merchant';
+import { FIRE_QUEST } from '../config/quests';
 import { SEASON } from '../config/world';
 import { hexKey, hexNeighbors, parseHexKey } from './hex';
 import {
+  acceptFireGifts,
   acceptFireQuest,
   acceptTowerQuest,
+  claimFireReward,
   completeFireQuest,
   nearestWatchfire,
   freshQuests,
@@ -102,14 +106,37 @@ describe('watchfire quest', () => {
     expect(questMarked({ ...active, fire: 'done' }, world, progress)).toEqual([]);
   });
 
-  it('pays embers once, when the first watchfire is lit', () => {
+  it('is ready to hand in once the first watchfire is lit', () => {
     const active = acceptFireQuest(freshQuests());
-    expect(completeFireQuest(active, false)).toEqual({ quests: active, embers: 0 });
-    const done = completeFireQuest(active, true);
-    expect(done.quests.fire).toBe('done');
-    expect(done.embers).toBeGreaterThan(0);
-    expect(completeFireQuest(done.quests, true).embers).toBe(0);
-    expect(completeFireQuest(freshQuests(), true).embers).toBe(0);
+    expect(completeFireQuest(active, false)).toBe(active);
+    const ready = completeFireQuest(active, true);
+    expect(ready.fire).toBe('ready');
+    expect(completeFireQuest(ready, true)).toBe(ready);
+    expect(completeFireQuest(freshQuests(), true).fire).toBe('offered');
+    // Ready: no goal on the map any more.
+    expect(questMarked(ready, world, progress)).toEqual([]);
+  });
+
+  it('pays its embers once, when handed in at the elder', () => {
+    const ready = { ...emptySave(), quests: { ...freshQuests(), fire: 'ready' as const } };
+    const claimed = claimFireReward(ready)!;
+    expect(claimed.quests.fire).toBe('done');
+    expect(claimed.stash[EMBER_KEY]).toBe(FIRE_QUEST.rewardEmbers);
+    expect(claimFireReward(claimed)).toBeNull();
+    expect(claimFireReward(emptySave())).toBeNull();
+  });
+
+  it('gives a Phoenix Feather with the lantern, once and never past what you can carry', () => {
+    const first = acceptFireGifts(emptySave());
+    expect(first.quests.fire).toBe('active');
+    expect(first.feathers).toBe(FIRE_QUEST.giftFeathers);
+    expect(acceptFireGifts(first)).toBe(first);
+    const full = acceptFireGifts({ ...emptySave(), feathers: PHOENIX_FEATHER.max });
+    expect(full.feathers).toBe(PHOENIX_FEATHER.max);
+  });
+
+  it('keeps a ready quest in the save', () => {
+    expect(parseQuests({ fire: 'ready', tower: 'none' }).fire).toBe('ready');
   });
 
   it('is skipped by saves that are already further along', () => {

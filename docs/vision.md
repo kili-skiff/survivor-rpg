@@ -340,6 +340,10 @@ rule set in `config/` plus its check in `logic/`; the fight only reports progres
 
 ## Village
 
+- **Quests are handed in:** a quest with a reward pays it where it was given. Reaching its goal makes it
+  ready, the villager shows a "!", and talking to them hands the reward over on a card (built: the first
+  watchfire quest, 30 embers from the elder). The elder's first gifts, the lantern and a Phoenix Feather,
+  show as icons in the dialogue, with a word about the trader who sells more feathers.
 - **Herb garden:** plant herbs found on expeditions to grow more of them.
 - **Brewing:** turn herbs into potions at the cauldron. A potion uses up a few herbs.
 - **Potions are drunk with a button during a fight**, not passive buffs: healing, haste and warding

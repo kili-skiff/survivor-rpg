@@ -18,17 +18,23 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
 /** The first quest: the elder gives you a lantern and sends you to light the watchfires. */
 export const FIRE_QUEST = {
   name: 'Light the Watchfires',
-  /** Embers for lighting the first watchfire (enough for the first better lantern) */
+  /** Embers for lighting the first watchfire, handed out by the elder (enough for the first better lantern) */
   rewardEmbers: 30,
+  /** Phoenix Feathers the elder gives with the lantern */
+  giftFeathers: 1,
   elder: {
     offered:
       'The darkness has broken in, wanderer. The old watchfires went cold, and with them the safe roads.\n\n' +
-      'Take this lantern. Its light is small, but it shows you what hunts you.\n\n' +
-      'Light the watchfires out there; every flame pushes the night back. I marked the nearest one on your ' +
-      'map. Find it in the dark there and light it. There will be a reward.',
+      'Take this lantern; it shows you what hunts you. And this Phoenix Feather: burn it when the dark ' +
+      'closes in, and it carries you home, even from a fight. The trader sells more.\n\n' +
+      'I marked the nearest watchfire on your map. Find it in the dark, light it, then come back to me ' +
+      'for a reward.',
     active:
       'The nearest watchfire is marked on your map. Fight your way there and light it. ' +
       'Keep your lantern close.',
+    ready:
+      'The first fire burns again! I saw its glow from here, wanderer.\n\n' +
+      'You have earned this. Take it, and spend it well.',
     done:
       'The first fire burns again! I can see its glow from here.\n\n' +
       'There are more watchfires out there, in every direction. Each one makes the night a little smaller.',

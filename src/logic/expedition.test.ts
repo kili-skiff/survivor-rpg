@@ -194,25 +194,24 @@ describe('expeditions', () => {
 describe('watchfire quest reward', () => {
   const fire = [...world.hexes.values()].find((h) => h.poi === 'watchfire')!;
 
-  it('pays embers into the stash when the first watchfire is lit, only once', () => {
+  it('makes the quest ready when the first watchfire is lit; the embers wait at the elder', () => {
     const active = { ...emptySave(), quests: acceptFireQuest(freshQuests()) };
     const first = finishFight(active, world, fire.hex, 'cleared', build(), {});
     expect(first.report.litWatchfire).toBe(true);
-    expect(first.report.questEmbers).toBeGreaterThan(0);
-    expect(first.save.quests.fire).toBe('done');
-    // The quest's embers, plus the embers of deeds earned by the same fight.
+    expect(first.report.questReady).toBe(true);
+    expect(first.save.quests.fire).toBe('ready');
+    // Only the embers of deeds earned by the same fight; the quest pays when handed in.
     const deedEmbers = first.report.deeds.reduce((sum, d) => sum + d.embers, 0);
-    expect(first.save.stash[EMBER_KEY]).toBe(first.report.questEmbers + deedEmbers);
-    // Fighting there again lights nothing new and pays nothing.
+    expect(first.save.stash[EMBER_KEY] ?? 0).toBe(deedEmbers);
+    // Fighting there again lights nothing new.
     const again = finishFight(first.save, world, fire.hex, 'cleared', build(), {});
-    expect(again.report.questEmbers).toBe(0);
-    expect(again.save.stash[EMBER_KEY]).toBe(first.save.stash[EMBER_KEY]);
+    expect(again.report.questReady).toBe(false);
   });
 
-  it('pays nothing without the quest', () => {
+  it('does nothing for the quest without it', () => {
     const idle = { ...emptySave(), quests: { ...freshQuests(), fire: 'offered' as const } };
     const { report, save } = finishFight(idle, world, fire.hex, 'cleared', build(), {});
-    expect(report.questEmbers).toBe(0);
+    expect(report.questReady).toBe(false);
     // Only the embers of deeds earned there.
     expect(save.stash[EMBER_KEY] ?? 0).toBe(report.deeds.reduce((sum, d) => sum + d.embers, 0));
   });

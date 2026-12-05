@@ -1,13 +1,20 @@
-// Quests given by villagers. For now one: find the old tower far out on the map.
-// The tower itself is sealed; the quest is about the way there.
+// Quests given by villagers: light the first watchfire, then find the old tower far out on the map.
+// The tower itself is sealed; the quest is about the way there. A quest with a reward is handed in at the
+// villager who gave it: reaching its goal makes it `ready`, and the reward comes when you talk to them.
 
+import { EMBER_KEY, PHOENIX_FEATHER } from '../config/merchant';
 import { FIRE_QUEST } from '../config/quests';
+import { addLoot } from './expedition';
 import { areNeighbors, hexDistance, ORIGIN, parseHexKey } from './hex';
+import type { SaveData } from './save';
 import type { World } from './worldgen';
 import type { WorldProgress } from './worldProgress';
 
-/** none: not offered yet · offered: the elder has something to say · active: on the way · done: reached */
-export type QuestStage = 'none' | 'offered' | 'active' | 'done';
+/**
+ * none: not offered yet · offered: the elder has something to say · active: on the way ·
+ * ready: the goal is reached, the reward waits at the villager · done: finished (reward taken)
+ */
+export type QuestStage = 'none' | 'offered' | 'active' | 'ready' | 'done';
 
 export interface QuestProgress {
   /** The first quest: the elder gives you the lantern and sends you to light a watchfire */
@@ -26,6 +33,19 @@ export function acceptFireQuest(q: QuestProgress): QuestProgress {
   return q.fire === 'offered' ? { ...q, fire: 'active' } : q;
 }
 
+/**
+ * The very first start: the elder hands over the lantern and a Phoenix Feather (`FIRE_QUEST.giftFeathers`,
+ * never past what you can carry) and the watchfire quest starts. Only once.
+ */
+export function acceptFireGifts(save: SaveData): SaveData {
+  if (save.quests.fire !== 'offered') return save;
+  return {
+    ...save,
+    quests: acceptFireQuest(save.quests),
+    feathers: Math.min(PHOENIX_FEATHER.max, save.feathers + FIRE_QUEST.giftFeathers),
+  };
+}
+
 /** The unlit watchfire closest to the village: the first one the elder points out. */
 export function nearestWatchfire(world: World, progress: WorldProgress): string | null {
   let best: { key: string; d: number } | null = null;
@@ -37,13 +57,19 @@ export function nearestWatchfire(world: World, progress: WorldProgress): string 
   return best?.key ?? null;
 }
 
-/** Lighting any watchfire completes the quest. Returns the embers reward (0 when nothing happened). */
-export function completeFireQuest(
-  q: QuestProgress,
-  litWatchfire: boolean,
-): { quests: QuestProgress; embers: number } {
-  if (!litWatchfire || q.fire !== 'active') return { quests: q, embers: 0 };
-  return { quests: { ...q, fire: 'done' }, embers: FIRE_QUEST.rewardEmbers };
+/** Lighting any watchfire reaches the quest's goal: its reward now waits at the elder. */
+export function completeFireQuest(q: QuestProgress, litWatchfire: boolean): QuestProgress {
+  return litWatchfire && q.fire === 'active' ? { ...q, fire: 'ready' } : q;
+}
+
+/** Handing the watchfire quest in at the elder: its embers go into the stash. Null when there is nothing to take. */
+export function claimFireReward(save: SaveData): SaveData | null {
+  if (save.quests.fire !== 'ready') return null;
+  return {
+    ...save,
+    quests: { ...save.quests, fire: 'done' },
+    stash: addLoot(save.stash, { [EMBER_KEY]: FIRE_QUEST.rewardEmbers }),
+  };
 }
 
 /** Coming home for the first time: the elder offers the tower quest. */
@@ -90,7 +116,7 @@ export function toggleTracking(q: QuestProgress): QuestProgress {
   return { ...q, tracked: !q.tracked };
 }
 
-const STAGES: readonly QuestStage[] = ['none', 'offered', 'active', 'done'];
+const STAGES: readonly QuestStage[] = ['none', 'offered', 'active', 'ready', 'done'];
 
 export function parseQuests(raw: unknown): QuestProgress {
   const base = freshQuests();

@@ -20,6 +20,7 @@ import {
   type VillagePanel,
   type VillagePanelId,
 } from '../panels/villagePanels';
+import { RewardCard, type RewardCardContent } from '../panels/RewardCard';
 import { devButtonStyle, isDevMode } from '../dev/devMode'; // DEV:
 import { copyExpeditionStats, copyToast } from '../dev/expeditionStatsStore'; // DEV:
 import { SHOW_RESET_BUTTON } from '../config/build';
@@ -50,6 +51,8 @@ export class VillageMenuScene extends Phaser.Scene {
   private objects: Phaser.GameObjects.GameObject[] = [];
   private openPanel: PanelId | null = null;
   private panel: VillagePanel | null = null;
+  /** A reward handed over (e.g. a quest handed in), shown on top of the panels */
+  private rewardCard: RewardCard | null = null;
 
   constructor() {
     super('VillageMenu');
@@ -80,8 +83,11 @@ export class VillageMenuScene extends Phaser.Scene {
       this.cameras.main.fadeIn(REBIRTH.fadeInMs, 0, 0, 0);
     this.build();
     this.scale.on('resize', this.build, this);
+    this.scale.on('resize', this.closeReward, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.build, this);
+      this.scale.off('resize', this.closeReward, this);
+      this.closeReward();
       this.panel?.destroy();
       this.panel = null;
     });
@@ -93,6 +99,25 @@ export class VillageMenuScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- state changes
+
+  /** A reward card on top of everything; a tap closes it. */
+  private showReward(card: RewardCardContent): void {
+    this.closeReward();
+    const { width: W, height: H } = this.scale;
+    this.rewardCard = new RewardCard(
+      this,
+      { width: W, height: H, u: this.u, sa: this.sa },
+      {
+        ...card,
+        onClose: () => this.closeReward(),
+      },
+    );
+  }
+
+  private closeReward(): void {
+    this.rewardCard?.destroy();
+    this.rewardCard = null;
+  }
 
   /** Saves a changed save and redraws everything. */
   private commit(save: SaveData): void {
@@ -210,6 +235,7 @@ export class VillageMenuScene extends Phaser.Scene {
       this.panel = openVillagePanel(this, { width: W, height: H, u, sa: this.sa }, this.openPanel, {
         save: this.save,
         commit: (save) => this.commit(save),
+        celebrate: (card) => this.showReward(card),
         close: () => this.showPanel(null),
       });
     }

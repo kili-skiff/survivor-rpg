@@ -14,6 +14,7 @@ import {
   type Arrival,
   type VillagePanel,
 } from '../panels/villagePanels';
+import { RewardCard, type RewardCardContent } from '../panels/RewardCard';
 import { safeArea, viewportSize, type SafeArea } from '../ui/display';
 import { COLORS, css, FONT } from '../ui/theme';
 import type { VillageScene, WalkTarget } from './VillageScene';
@@ -37,6 +38,8 @@ export class VillageHudScene extends Phaser.Scene {
   private sa: SafeArea = { top: 0, right: 0, bottom: 0, left: 0 };
   private objects: Phaser.GameObjects.GameObject[] = [];
   private panel: VillagePanel | null = null;
+  /** A reward handed over (e.g. a quest handed in), shown on top of the panels */
+  private rewardCard: RewardCard | null = null;
   private openId: StationId | null = null;
   /** The menu with all places is unfolded */
   private menuOpen = false;
@@ -106,8 +109,11 @@ export class VillageHudScene extends Phaser.Scene {
     this.setupInput();
     this.build();
     this.scale.on('resize', this.build, this);
+    this.scale.on('resize', this.closeReward, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.build, this);
+      this.scale.off('resize', this.closeReward, this);
+      this.closeReward();
       this.world.events.off('station', onStation);
       this.world.events.off('arrived', onArrived);
       this.panel?.destroy();
@@ -134,6 +140,25 @@ export class VillageHudScene extends Phaser.Scene {
     this.openId = null;
     this.world.setFrozen(false);
     this.build();
+  }
+
+  /** A reward card on top of everything; a tap closes it. */
+  private showReward(card: RewardCardContent): void {
+    this.closeReward();
+    const { width: W, height: H } = this.scale;
+    this.rewardCard = new RewardCard(
+      this,
+      { width: W, height: H, u: this.u, sa: this.sa },
+      {
+        ...card,
+        onClose: () => this.closeReward(),
+      },
+    );
+  }
+
+  private closeReward(): void {
+    this.rewardCard?.destroy();
+    this.rewardCard = null;
   }
 
   private commit(save: SaveData): void {
@@ -293,6 +318,7 @@ export class VillageHudScene extends Phaser.Scene {
       this.panel = openVillagePanel(this, { width: W, height: H, u, sa: this.sa }, this.openId, {
         save: this.save,
         commit: (save) => this.commit(save),
+        celebrate: (card) => this.showReward(card),
         close: () => this.close(),
       });
       return;

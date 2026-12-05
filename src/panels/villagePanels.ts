@@ -10,12 +10,13 @@ import { lootCount, type Loot } from '../logic/expedition';
 import { buyRank } from '../logic/hearth';
 import { buyFeather, buyLantern, buyRecipe, embersText, sellHerb } from '../logic/merchant';
 import { brew } from '../logic/potions';
-import { acceptTowerQuest } from '../logic/quests';
+import { acceptTowerQuest, claimFireReward } from '../logic/quests';
 import type { SaveData } from '../logic/save';
 import { ArmoryPanel } from './ArmoryPanel';
 import { CauldronPanel, type PanelFrame } from './CauldronPanel';
 import { DeedsPanel } from './DeedsPanel';
 import { DialoguePanel, type DialoguePanelOptions } from './DialoguePanel';
+import type { RewardCardContent } from './RewardCard';
 import { HearthPanel } from './HearthPanel';
 import { MerchantPanel } from './MerchantPanel';
 
@@ -33,6 +34,8 @@ export interface VillagePanelHost {
   /** Saves a changed save and redraws */
   commit(save: SaveData): void;
   close(): void;
+  /** Shows a reward card on top of everything, e.g. for a quest handed in */
+  celebrate(card: RewardCardContent): void;
 }
 
 /** Why the player just arrived in the village, to show what came home with them. */
@@ -67,10 +70,17 @@ export function describeArrival(a: Arrival): string {
   return lootCount(a.kept) > 0 ? `Home safe. You brought back ${list(a.kept)}.` : 'Home safe.';
 }
 
-/** A villager has something new to say. */
+/** A villager has something new to say: a quest to give, or a reward waiting. */
 export function hasNews(save: SaveData, id: VillagerId): boolean {
-  return id === 'elder' && save.quests.tower === 'offered';
+  return id === 'elder' && (save.quests.tower === 'offered' || save.quests.fire === 'ready');
 }
+
+/** What the watchfire quest pays, as shown in the elder's dialogue and on the reward card */
+const FIRE_REWARD = {
+  icon: 'icon-embers',
+  label: embersText(FIRE_QUEST.rewardEmbers),
+  amount: FIRE_QUEST.rewardEmbers,
+};
 
 /** What a villager says right now, and the buttons below it. */
 function dialogue(host: VillagePanelHost, id: VillagerId): DialoguePanelOptions {
@@ -78,6 +88,27 @@ function dialogue(host: VillagePanelHost, id: VillagerId): DialoguePanelOptions 
   const q = host.save.quests;
   const close = { label: 'Close', onClick: () => host.close() };
   const base = { name: v.name, role: v.role, color: v.color };
+  // A quest goal reached: the reward is handed over first.
+  if (q.fire === 'ready') {
+    return {
+      ...base,
+      text: FIRE_QUEST.elder.ready,
+      rewards: { title: 'Reward', items: [FIRE_REWARD] },
+      buttons: [
+        {
+          label: 'Claim reward',
+          icon: 'ember',
+          primary: true,
+          onClick: () => {
+            const next = claimFireReward(host.save);
+            if (!next) return;
+            host.commit(next);
+            host.celebrate({ heading: 'Quest complete', title: FIRE_QUEST.name, items: [FIRE_REWARD] });
+          },
+        },
+      ],
+    };
+  }
   if (q.tower === 'offered') {
     return {
       ...base,
@@ -96,7 +127,8 @@ function dialogue(host: VillagePanelHost, id: VillagerId): DialoguePanelOptions 
   if (q.tower === 'none' && q.fire !== 'offered') {
     return { ...base, text: FIRE_QUEST.elder[q.fire === 'done' ? 'done' : 'active'], buttons: [close] };
   }
-  return { ...base, text: TOWER_QUEST.elder[q.tower], buttons: [close] };
+  // The tower quest has no reward to hand in, so it is never `ready`.
+  return { ...base, text: TOWER_QUEST.elder[q.tower === 'ready' ? 'done' : q.tower], buttons: [close] };
 }
 
 /** Opens a village panel on top of the scene. Rebuild it whenever the save or the screen changes. */
