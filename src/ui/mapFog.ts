@@ -27,15 +27,18 @@ interface Glow {
   phase: number;
 }
 
-export interface FogBounds {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
+/** The part of the map on screen, in map coordinates */
+export interface FogView {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 /**
- * Night fog over the whole world map: soft sheets of cloud drifting slowly in different directions.
+ * Night fog over the world map: soft sheets of cloud drifting slowly in different directions. The sheets
+ * only cover the screen and follow the camera, while the clouds stay put on the land below, so the map can
+ * go on without an edge.
  * Explored tiles stay readable through it, unexplored hexes stay black, and a lit watchfire adds
  * warm light around it without clearing the fog away. Purely visual.
  */
@@ -46,12 +49,16 @@ export class MapFog {
   /** The land outside the map: the fog stays as faint as over unexplored hexes */
   private readonly outside: Phaser.GameObjects.Graphics;
   private hexSize = 1;
+  private readonly hasLight: boolean;
 
-  /** `fires` are the hex keys of all watchfires on the map, `village` is the village's hex key. */
+  /**
+   * `village` is the village's hex key. `track` is called with every object the fog makes later on (the
+   * firelight of watchfires coming into view), e.g. to hide it from the HUD camera.
+   */
   constructor(
-    scene: Phaser.Scene,
-    fires: readonly string[],
+    private readonly scene: Phaser.Scene,
     private readonly village: string,
+    private readonly track: (object: Phaser.GameObjects.GameObject) => void,
   ) {
     MAP_FOG.layers.forEach((def, i) => {
       this.ensureTexture(scene, def);
@@ -63,60 +70,80 @@ export class MapFog {
     });
     this.cover = scene.add.graphics().setDepth(COVER_DEPTH);
     this.outside = scene.add.graphics().setDepth(COVER_DEPTH);
-    if (scene.textures.exists(LIGHT_TEXTURE)) {
-      [...fires, village].forEach((key, i) => {
-        const image = scene.add
+    this.hasLight = scene.textures.exists(LIGHT_TEXTURE);
+  }
+
+  /** The objects the fog has from the start (the HUD camera must ignore them; later ones go to `track`). */
+  objects(): Phaser.GameObjects.GameObject[] {
+    return [...this.sheets.map((s) => s.sprite), this.cover, this.outside];
+  }
+
+  /** How far the firelight of a watchfire reaches, in hexes (the fog keeps fires this close in view). */
+  static glowReachHexes(): number {
+    return Math.max(
+      WORLD.watchfireRevealRadius * 1.5 + MAP_FOG.fireGlow.extraHexes,
+      MAP_FOG.villageGlow.radiusHexes,
+    );
+  }
+
+  /** Sizes the fog to the hex size; `radius` is how far the map goes for now (rings). */
+  layout(hexSize: number, radius: number): void {
+    this.hexSize = hexSize;
+    for (const { def, sprite } of this.sheets) {
+      const scale = (def.tileHexes * hexSize) / MAP_FOG.textureSize;
+      sprite.setTileScale(scale, scale);
+    }
+    this.drawOutside(hexSize, radius);
+    for (const [key, glow] of this.glows) this.placeGlow(key, glow, glow.image.x, glow.image.y);
+  }
+
+  /**
+   * The watchfires (and the village) near the screen, by hex key with their position on the map. Their
+   * firelight is made when they come close and dropped when they are far off screen.
+   */
+  setFires(fires: ReadonlyMap<string, { x: number; y: number }>): void {
+    for (const [key, glow] of this.glows) {
+      if (fires.has(key)) continue;
+      glow.image.destroy();
+      this.glows.delete(key);
+    }
+    if (!this.hasLight) return;
+    for (const [key, p] of fires) {
+      let glow = this.glows.get(key);
+      if (!glow) {
+        const image = this.scene.add
           .image(0, 0, LIGHT_TEXTURE)
           .setDepth(GLOW_DEPTH)
           .setTint(MAP_FOG.fireGlow.color)
           .setBlendMode(Phaser.BlendModes.ADD)
           .setVisible(false);
-        this.glows.set(key, { image, phase: i * 1.7 });
-      });
+        this.track(image);
+        // The flicker's phase comes from the key, so a fire flickers the same whenever it comes back.
+        let phase = 0;
+        for (let i = 0; i < key.length; i++) phase = (phase * 31 + key.charCodeAt(i)) % 1000;
+        glow = { image, phase: phase / 100 };
+        this.glows.set(key, glow);
+      }
+      this.placeGlow(key, glow, p.x, p.y);
     }
   }
 
-  /** Everything the map camera draws for the fog (the HUD camera must ignore it). */
-  objects(): Phaser.GameObjects.GameObject[] {
-    return [
-      ...this.sheets.map((s) => s.sprite),
-      this.cover,
-      this.outside,
-      ...[...this.glows.values()].map((g) => g.image),
-    ];
-  }
-
-  /** Sizes the fog to the map. `fires` maps a watchfire's hex key to its position on the map. */
-  layout(hexSize: number, bounds: FogBounds, fires: ReadonlyMap<string, { x: number; y: number }>): void {
-    this.hexSize = hexSize;
-    const margin = MAP_FOG.marginHexes * hexSize;
-    const w = bounds.maxX - bounds.minX + margin * 2;
-    const h = bounds.maxY - bounds.minY + margin * 2;
-    const cx = (bounds.minX + bounds.maxX) / 2;
-    const cy = (bounds.minY + bounds.maxY) / 2;
-    for (const { def, sprite } of this.sheets) {
-      const scale = (def.tileHexes * hexSize) / MAP_FOG.textureSize;
-      sprite.setPosition(cx, cy).setSize(w, h).setTileScale(scale, scale);
-    }
-    this.drawOutside(hexSize);
+  private placeGlow(key: string, glow: Glow, x: number, y: number): void {
     const fireRadius = WORLD.watchfireRevealRadius * 1.5 + MAP_FOG.fireGlow.extraHexes;
-    for (const [key, glow] of this.glows) {
-      const p = fires.get(key);
-      const radius = key === this.village ? MAP_FOG.villageGlow.radiusHexes : fireRadius;
-      if (p) glow.image.setPosition(p.x, p.y).setDisplaySize(radius * 2 * hexSize, radius * 2 * hexSize);
-    }
+    const radius = key === this.village ? MAP_FOG.villageGlow.radiusHexes : fireRadius;
+    glow.image.setPosition(x, y).setDisplaySize(radius * 2 * this.hexSize, radius * 2 * this.hexSize);
   }
 
   /**
    * Keeps the fog faint outside the map. The map is a big hexagon around the village;
    * the outside is the ring between it and a much larger copy, covered like the unexplored hexes.
    */
-  private drawOutside(hexSize: number): void {
+  private drawOutside(hexSize: number, radius: number): void {
     const g = this.outside;
     g.clear();
     g.fillStyle(COLORS.bg, MAP_FOG.unexploredCover);
     // Corner hexes sit 'sqrt(3) * radius' from the village; the straight edges are 1.5 * radius away.
-    const apothem = 1.5 * WORLD.radius * hexSize + MAP_FOG.edgeHexes * hexSize;
+    const apothem = 1.5 * radius * hexSize + MAP_FOG.edgeHexes * hexSize;
     const reach = apothem / Math.cos(Math.PI / 6);
     const corner = (k: number, scale: number) => {
       const a = Math.PI / 6 + (Math.PI / 3) * k;
@@ -152,11 +179,24 @@ export class MapFog {
   }
 
   /**
-   * Moves the fog on. `lit` tells which watchfires burn (the village always glows); `showFog` switches the clouds off
-   * (dev reveal), the firelight stays.
+   * Moves the fog on. `view` is the part of the map on screen, `lit` tells which watchfires burn (the
+   * village always glows); `showFog` switches the clouds off (dev reveal), the firelight stays.
    */
-  update(deltaSec: number, time: number, lit: (key: string) => boolean, showFog: boolean): void {
+  update(
+    deltaSec: number,
+    time: number,
+    view: FogView,
+    lit: (key: string) => boolean,
+    showFog: boolean,
+  ): void {
     const size = MAP_FOG.textureSize;
+    // The sheets cover the screen and a little more, so drifting clouds never show an edge.
+    const margin = 2 * this.hexSize;
+    const left = view.left - margin;
+    const top = view.top - margin;
+    const w = view.right - view.left + margin * 2;
+    const h = view.bottom - view.top + margin * 2;
+    const wrap = (v: number) => ((v % size) + size) % size;
     for (const s of this.sheets) {
       const scale = s.sprite.tileScaleX || 1;
       // Drift in hexes per second, converted to texture pixels.
@@ -164,7 +204,10 @@ export class MapFog {
       s.y = (s.y + ((s.def.driftY * this.hexSize) / scale) * deltaSec) % size;
       const breath = 1 + s.def.breath * Math.sin((time * Math.PI * 2) / s.def.breathSec + s.phase);
       s.sprite
-        .setTilePosition(s.x, s.y)
+        .setPosition(left + w / 2, top + h / 2)
+        .setSize(w, h)
+        // The pattern moves with the sheet's position, so the clouds stay put on the land as the camera moves.
+        .setTilePosition(wrap(s.x + left / scale), wrap(s.y + top / scale))
         .setAlpha(Math.min(1, s.def.alpha * breath))
         .setVisible(showFog);
     }

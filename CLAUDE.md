@@ -208,7 +208,7 @@ weapon, ores and the blacksmith.
 
 ### Milestone 4: world and endgame
 
-- [ ] Endless procedural map. Step 1 built: every hex made on demand from the seed and its coordinates (`logic/worldgen.ts`, `world.hexes.get`, `hexesNear`; `allHexes` only until the map is drawn without an edge), biome regions that repeat, never border their own biome and grow further out, watchfires one per 5×5 block, the tower in `WORLD.towerRing`, the watchfire deeds as stages (1, 2, 5, 10, 20); map reset (generator version 8). Still to do: only the area around the player drawn, a difficulty formula past the ring table, the old tower as a milestone instead of the edge (see `docs/vision.md`, "Later: an endless map"). Until then: no new code that assumes an outermost ring or loops over all hexes
+- [ ] Endless procedural map. Step 1 built: every hex made on demand from the seed and its coordinates (`logic/worldgen.ts`, `world.hexes.get`, `hexesNear`; `allHexes` only for the dev tools, tests and the watchfire deeds while the map has an edge), biome regions that repeat, never border their own biome and grow further out, watchfires one per 5×5 block, the tower in `WORLD.towerRing`, the watchfire deeds as stages (1, 2, 5, 10, 20); map reset (generator version 8). Step 2 built: the map only draws the hexes on screen (`WorldMapScene` views, `hexesInRectFlat`), the fog follows the camera. Still to do: a difficulty formula past the ring table, the old tower as a milestone instead of the edge (see `docs/vision.md`, "Later: an endless map"). Until then: no new code that assumes an outermost ring or loops over all hexes
 
 - [ ] Bigger map (8–10 rings) with exciting places in every direction, not only on the way to the tower
 - [ ] More biomes, enemies and main weapons

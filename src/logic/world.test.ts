@@ -4,6 +4,7 @@ import {
   areNeighbors,
   hexDistance,
   hexesInRadius,
+  hexesInRectFlat,
   hexKey,
   hexNeighbors,
   hexToPixel,
@@ -62,6 +63,26 @@ describe('hex', () => {
       const f = hexToPixelFlat(h, 30);
       expect(pixelToHexFlat(f.x, f.y, 30)).toEqual(h);
       expect(pixelToHexFlat(f.x - 8, f.y + 8, 30)).toEqual(h);
+    }
+  });
+
+  it('finds every hex that touches a rectangle', () => {
+    const size = 30;
+    const rect = { left: -200, top: -120, right: 260, bottom: 170 };
+    const keys = new Set(
+      hexesInRectFlat(rect.left, rect.top, rect.right, rect.bottom, size, 0).map((h) => hexKey(h)),
+    );
+    // Every point inside lies on one of them.
+    for (let x = rect.left; x <= rect.right; x += 7)
+      for (let y = rect.top; y <= rect.bottom; y += 7)
+        expect(keys).toContain(hexKey(pixelToHexFlat(x, y, size)));
+    // And none lies far outside.
+    for (const key of keys) {
+      const p = hexToPixelFlat(parseHexKey(key), size);
+      expect(p.x).toBeGreaterThan(rect.left - size * 3);
+      expect(p.x).toBeLessThan(rect.right + size * 3);
+      expect(p.y).toBeGreaterThan(rect.top - size * 3);
+      expect(p.y).toBeLessThan(rect.bottom + size * 3);
     }
   });
 
