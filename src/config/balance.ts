@@ -228,9 +228,9 @@ export const LIGHT = {
   torchCell: 640,
   /** Share of cells with a torch */
   torchChance: 0.12,
-  torchRadius: 70,
+  torchRadius: 75,
   /** Torch glows are kept small and soft so they do not draw attention or look like an event's light */
-  torchGlow: 0.1,
+  torchGlow: 0.07,
   torchColor: 0xffc896,
   /** Bloomed herbs give off a faint light so they are easier to spot in the dark */
   herbRadius: 40,

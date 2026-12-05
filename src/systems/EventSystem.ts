@@ -124,6 +124,7 @@ export class EventSystem {
       radius: glow.radius * flicker,
       color: glow.color,
       strength: glow.strength * flicker,
+      soft: true,
     };
   }
 

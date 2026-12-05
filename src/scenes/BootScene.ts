@@ -97,6 +97,19 @@ export class BootScene extends Phaser.Scene {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
     tex.refresh();
+    // A softer one, fading from the middle on with no visible edge: small lights in the fight (torches, events).
+    const soft = this.textures.createCanvas('light-soft', size, size);
+    if (!soft) return;
+    const sctx = soft.getContext();
+    const sgrad = sctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      // Smooth falloff: (1 - t²)², flat in the middle and gentle at the edge.
+      sgrad.addColorStop(t, `rgba(255,255,255,${((1 - t * t) ** 2).toFixed(3)})`);
+    }
+    sctx.fillStyle = sgrad;
+    sctx.fillRect(0, 0, size, size);
+    soft.refresh();
   }
 
   create(): void {
