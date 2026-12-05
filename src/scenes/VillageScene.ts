@@ -149,6 +149,10 @@ export class VillageScene extends Phaser.Scene {
   private rebirthAbove = true;
   /** The sprite's position over the Nest's flame, where he rises from */
   private rebirthNest: Point = { x: 0, y: 0 };
+  /** When the tap or key that skips the rebirth went down (null: not held) */
+  private skipHeldSince: number | null = null;
+  /** "Hold to skip" and the ring that fills while held */
+  private skipUi: { ring: Phaser.GameObjects.Graphics; text: Phaser.GameObjects.Text } | null = null;
   /** The feet of whoever stands in the Nest's bowl (null when the village has no Nest) */
   private nestFeet: Point | null = null;
   private lifeSpots: AmbienceSpots = { fires: [], chimneys: [], width: 0, height: 0 };
@@ -236,8 +240,7 @@ export class VillageScene extends Phaser.Scene {
     if (reason === 'fallen' || reason === 'feather') this.beginRebirth(start);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
-      this.input.off('pointerdown', this.skipRebirth, this);
-      this.input.keyboard?.off('keydown', this.skipRebirth, this);
+      this.stopSkipInput();
       this.rebirth?.destroy();
       this.rebirth = null;
       this.controls.reset();
@@ -279,15 +282,76 @@ export class VillageScene extends Phaser.Scene {
     this.lantern.extinguish();
     this.lantern.setAlpha(0);
     this.cameras.main.fadeIn(REBIRTH.fadeInMs, 0, 0, 0);
-    this.input.on('pointerdown', this.skipRebirth, this);
-    this.input.keyboard?.on('keydown', this.skipRebirth, this);
+    this.skipHeldSince = null;
+    this.skipUi = {
+      ring: this.add.graphics().setDepth(20),
+      text: this.add
+        .text(0, 0, 'Hold to skip', {
+          fontFamily: FONT,
+          fontStyle: 'bold',
+          color: '#e4e4e7',
+          stroke: '#000000',
+          strokeThickness: 3,
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(20)
+        .setAlpha(0),
+    };
+    this.input.on('pointerdown', this.holdSkip, this);
+    this.input.on('pointerup', this.releaseSkip, this);
+    this.input.keyboard?.on('keydown', this.holdSkip, this);
+    this.input.keyboard?.on('keyup', this.releaseSkip, this);
   }
 
-  /** A tap or key skips the rest (not at once, so a tap that was still on its way does not). */
-  private skipRebirth(): void {
+  /** Holding a tap or key skips the rest (not at once, so a tap that was still on its way does not). */
+  private holdSkip(): void {
     if (!this.rebirth || this.rebirthStart < 0 || this.time.now - this.rebirthStart < REBIRTH.skipAfterMs)
       return;
-    this.rebirthStart = this.time.now - REBIRTH_TOTAL_MS;
+    this.skipHeldSince ??= this.time.now;
+  }
+
+  private releaseSkip(): void {
+    this.skipHeldSince = null;
+  }
+
+  private stopSkipInput(): void {
+    this.input.off('pointerdown', this.holdSkip, this);
+    this.input.off('pointerup', this.releaseSkip, this);
+    this.input.keyboard?.off('keydown', this.holdSkip, this);
+    this.input.keyboard?.off('keyup', this.releaseSkip, this);
+    this.skipUi?.ring.destroy();
+    this.skipUi?.text.destroy();
+    this.skipUi = null;
+    this.skipHeldSince = null;
+  }
+
+  /** "Hold to skip" at the bottom of the screen, with a ring that fills while it is held. */
+  private drawSkipUi(elapsed: number): void {
+    const ui = this.skipUi;
+    if (!ui) return;
+    const cam = this.cameras.main;
+    const view = cam.worldView;
+    // World units per CSS pixel, so the hint keeps its size whatever the zoom.
+    const px = this.scale.width / viewportSize().width / cam.zoom;
+    const shown = elapsed >= REBIRTH.skipAfterMs;
+    const held = this.skipHeldSince === null ? 0 : (this.time.now - this.skipHeldSince) / REBIRTH.skipHoldMs;
+    const r = 9 * px;
+    const y = view.bottom - 44 * px;
+    ui.text
+      .setFontSize(Math.round((13 * this.scale.width) / viewportSize().width))
+      .setScale(1 / cam.zoom)
+      .setAlpha(shown ? 0.85 : 0);
+    const x = view.centerX - (ui.text.displayWidth + r * 2 + 8 * px) / 2;
+    ui.text.setPosition(x + r * 2 + 8 * px, y);
+    const g = ui.ring.clear();
+    if (!shown) return;
+    g.lineStyle(2.5 * px, 0xffffff, 0.3).strokeCircle(x + r, y, r);
+    if (held > 0) {
+      g.lineStyle(2.5 * px, COLORS.accent, 1);
+      g.beginPath();
+      g.arc(x + r, y, r, -Math.PI / 2, -Math.PI / 2 + Math.min(1, held) * Math.PI * 2, false);
+      g.strokePath();
+    }
   }
 
   /** One frame of the rebirth: shows the watchman as the timeline says; at the end the village is his. */
@@ -295,6 +359,9 @@ export class VillageScene extends Phaser.Scene {
     const fx = this.rebirth;
     if (!fx) return;
     if (this.rebirthStart < 0) this.rebirthStart = this.time.now;
+    if (this.skipHeldSince !== null && this.time.now - this.skipHeldSince >= REBIRTH.skipHoldMs)
+      this.rebirthStart = Math.min(this.rebirthStart, this.time.now - REBIRTH_TOTAL_MS);
+    this.drawSkipUi(this.time.now - this.rebirthStart);
     const elapsed = this.time.now - this.rebirthStart;
     const f = rebirthFrame(elapsed);
     const sprite = this.player.sprite;
@@ -341,8 +408,7 @@ export class VillageScene extends Phaser.Scene {
     (sprite.body as Phaser.Physics.Arcade.Body).reset(this.rebirthBase.x, this.rebirthBase.y);
     this.cameras.main.startFollow(sprite, true, 0.18, 0.18);
     this.lantern.setAlpha(1);
-    this.input.off('pointerdown', this.skipRebirth, this);
-    this.input.keyboard?.off('keydown', this.skipRebirth, this);
+    this.stopSkipInput();
     this.launchHud();
   }
 
