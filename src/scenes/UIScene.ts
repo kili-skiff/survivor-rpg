@@ -29,6 +29,8 @@ import { devMainWeapon, devUpgradeList } from '../dev/devLogic'; // DEV:
 import { devButtonStyle, isDevMode } from '../dev/devMode'; // DEV:
 import { copyExpeditionStats, copyToast } from '../dev/expeditionStatsStore'; // DEV:
 import { safeArea, viewportSize, type SafeArea } from '../ui/display';
+import { BuildPanel } from '../panels/BuildPanel';
+import { ChipBoard, type ChipSlot } from '../ui/ChipBoard';
 import { COLORS, css, FONT } from '../ui/theme';
 import type { GameScene, RunEndInfo } from './GameScene';
 import type { ChestReward } from '../logic/chest';
@@ -48,6 +50,9 @@ interface PotionButton {
 /** Hint colour when the watchfire is found */
 const FIRE_HINT_COLOR = 0xfb923c;
 const SURGE_COLOR = 0xff6a6a;
+
+/** How long "Give up" must be held, so a stray tap never ends the expedition (ms) */
+const GIVE_UP_HOLD_MS = 1000;
 
 type OverlayKind = 'none' | 'levelup' | 'pause' | 'runend' | 'chest';
 
@@ -728,6 +733,19 @@ export class UIScene extends Phaser.Scene {
     }
     for (const id of Object.keys(passives) as PassiveId[]) add(PASSIVES[id].texture, passives[id]!);
     const bottom = startY + (row + 1) * (size + gap);
+    // Tapping the icons opens the build page (the game pauses), with what each one does.
+    const zoneW = perRow * (size + gap);
+    const zone = this.add
+      .zone(startX, startY, zoneW, bottom - startY)
+      .setOrigin(0, 0)
+      .setDepth(10)
+      .setInteractive({ useHandCursor: true });
+    zone.on('pointerup', () => {
+      if (this.overlayKind !== 'none' || !this.gs.pauseGame()) return;
+      this.pauseView = 'build';
+      this.showPause();
+    });
+    this.loadoutIcons.push(zone);
     // DEV: below the icon rows; rows wrap before the arena box on the right.
     const { width: W } = this.scale;
     // In landscape the arena box sits beside the panel; in portrait the panel starts below it.
@@ -907,6 +925,7 @@ export class UIScene extends Phaser.Scene {
       strokeThickness: 5,
     });
 
+    const chipBoard = this.chipBoard();
     const n = reward.upgrades.length;
     const gap = 10 * u;
     const size = Math.min(
@@ -957,6 +976,25 @@ export class UIScene extends Phaser.Scene {
         .lineStyle(3 * u, RARITIES[card.rarity].color, 1)
         .strokeRoundedRect(reel.x, rowY, size, size, 12 * u);
       reel.label.setColor(css(RARITIES[card.rarity].color));
+      // Tap or hover a stopped reel for what the upgrade does.
+      const full = describeUpgrade(reward.upgrades[i], this.gs.run.loadout);
+      const zone = this.add
+        .zone(reel.x + size / 2, rowY + size / 2, size, size)
+        .setDepth(54)
+        .setInteractive({ useHandCursor: true });
+      this.overlay.push(zone);
+      const showTip = () => {
+        chipBoard.showTip(full.title, [full.badge, full.text]);
+      };
+      zone.on('pointerover', (p: Phaser.Input.Pointer) => {
+        if (!p.wasTouch) showTip();
+      });
+      zone.on('pointerout', (p: Phaser.Input.Pointer) => {
+        if (!p.wasTouch) chipBoard.hideTip();
+      });
+      zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        if (p.wasTouch) showTip();
+      });
       this.tweens.add({ targets: reel.icon, scale: reel.icon.scale * 1.25, duration: 120, yoyo: true });
     };
     for (let i = 0; i < this.chestRevealed; i++) reveal(i);
@@ -967,6 +1005,8 @@ export class UIScene extends Phaser.Scene {
       this.chestRevealed = n;
       for (const e of this.chestEvents) e.remove();
       this.chestEvents = [];
+      // A tap anywhere else closes an open tip.
+      chipBoard.attachBackdrop();
       this.text(W / 2, afterY, `+${embersText(reward.embers)}`, 20, {
         fontStyle: 'bold',
         color: '#fdba74',
@@ -1010,6 +1050,8 @@ export class UIScene extends Phaser.Scene {
       .zone(W / 2, H / 2, W, H)
       .setDepth(50.5)
       .setInteractive();
+    // It lies over the whole screen, also once the reels have stopped: a tap on it closes an open tip.
+    skip.on('pointerdown', () => chipBoard.hideTip());
     skip.on('pointerup', () => {
       if (this.chestRevealed >= n) return;
       for (let i = this.chestRevealed; i < n; i++) reveal(i);
@@ -1544,20 +1586,53 @@ export class UIScene extends Phaser.Scene {
     if (this.overlayKind === 'none' && this.gs.pauseGame()) this.devPicker?.open();
   }
 
+  /** The pause menu has two pages: the buttons, and the build (what you carry and your stats). */
+  private pauseView: 'main' | 'build' = 'main';
+
   private togglePause(): void {
     if (this.overlayKind === 'pause') {
       this.clearOverlay();
       this.gs.resumeGame();
     } else if (this.overlayKind === 'none' && this.gs.pauseGame()) {
+      this.pauseView = 'main';
       this.showPause();
     }
   }
 
   private onHidden(): void {
-    if (this.overlayKind === 'none' && this.gs.pauseGame()) this.showPause();
+    if (this.overlayKind === 'none' && this.gs.pauseGame()) {
+      this.pauseView = 'main';
+      this.showPause();
+    }
   }
 
+  /** The build page of the pause menu: weapons, items and modifiers as chips with tips, and the stats. */
+  private showBuildPage(): void {
+    this.beginOverlay('pause', 0.94);
+    this.buildPanel?.destroy();
+    this.buildPanel = new BuildPanel(
+      this,
+      { width: this.scale.width, height: this.scale.height, u: this.u, sa: this.sa },
+      {
+        loadout: this.gs.run.loadout,
+        stats: this.gs.run.stats,
+        // The panel's objects belong to the overlay, which clears them with everything else.
+        adopt: (o) => this.overlay.push(o),
+        onClose: () => {
+          this.pauseView = 'main';
+          this.showPause();
+        },
+      },
+    );
+  }
+
+  private buildPanel: BuildPanel | null = null;
+
   private showPause(): void {
+    if (this.pauseView === 'build') {
+      this.showBuildPage();
+      return;
+    }
     this.beginOverlay('pause', 0.6);
     const { width: W, height: H } = this.scale;
     const u = this.u;
@@ -1569,29 +1644,37 @@ export class UIScene extends Phaser.Scene {
     const lighting = () => this.toggleLighting();
     const healthBar = () => this.toggleHealthBar();
     const giveUp = () => this.gs.giveUp();
-    const hint = 'Giving up ends the expedition, like falling.';
+    const buildPage = () => {
+      this.pauseView = 'build';
+      this.showPause();
+    };
+    const hint = 'Hold "Give up" to end the expedition, like falling.';
     if (W > H * 1.3) {
       // Landscape: game actions on the left, settings on the right.
-      const y = Math.max(H * 0.45, this.sa.top + 110 * u);
+      // The block runs from the title (70 above) to the hint (178 below): centred on the screen.
+      const y = Math.max(H / 2 - 54 * u, this.sa.top + 110 * u);
       this.text(W / 2, y - 70 * u, 'Paused', 30, { fontStyle: 'bold' });
       const lx = W / 2 - 115 * u;
       const rx = W / 2 + 115 * u;
       this.button(lx, y, 'Resume', resume);
-      this.button(lx, y + 64 * u, 'Give up', giveUp, false);
+      this.button(lx, y + 64 * u, 'Build & stats', buildPage, false);
+      this.button(lx, y + 128 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
       this.button(rx, y, `Skills: ${side} side`, skills, false);
       this.button(rx, y + 64 * u, `Night light: ${light}`, lighting, false);
       this.button(rx, y + 128 * u, `Health bar: ${bar}`, healthBar, false);
       this.text(W / 2, y + 170 * u, hint, 12, { color: '#a1a1aa' });
       return;
     }
-    const y = Math.max(H * 0.38, this.sa.top + 120 * u);
+    // The block runs from the title (76 above) to the hint (362 below): centred on the screen.
+    const y = Math.max(H / 2 - 143 * u, this.sa.top + 120 * u);
     this.text(W / 2, y - 76 * u, 'Paused', 34, { fontStyle: 'bold' });
     this.button(W / 2, y, 'Resume', resume);
-    this.button(W / 2, y + 64 * u, `Skills: ${side} side`, skills, false);
-    this.button(W / 2, y + 128 * u, `Night light: ${light}`, lighting, false);
-    this.button(W / 2, y + 192 * u, `Health bar: ${bar}`, healthBar, false);
-    this.button(W / 2, y + 256 * u, 'Give up', giveUp, false);
-    this.text(W / 2, y + 298 * u, hint, 12, { color: '#a1a1aa' });
+    this.button(W / 2, y + 64 * u, 'Build & stats', buildPage, false);
+    this.button(W / 2, y + 128 * u, `Skills: ${side} side`, skills, false);
+    this.button(W / 2, y + 192 * u, `Night light: ${light}`, lighting, false);
+    this.button(W / 2, y + 256 * u, `Health bar: ${bar}`, healthBar, false);
+    this.button(W / 2, y + 320 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
+    this.text(W / 2, y + 362 * u, hint, 12, { color: '#a1a1aa' });
   }
 
   /** Moves the skill buttons to the other screen edge and remembers the choice on this device. */
@@ -1646,182 +1729,24 @@ export class UIScene extends Phaser.Scene {
     return 'Your expedition continues.';
   }
 
-  /** A small floating box with lines of text, centred on the screen; replaced by the next one. */
-  private fallenTip: Phaser.GameObjects.GameObject[] = [];
-  /** The chip whose tip is open, so a second tap on it closes it */
-  private fallenTipOwner: unknown = null;
-
-  private hideFallenTip(): void {
-    for (const o of this.fallenTip) o.destroy();
-    this.fallenTip = [];
-    this.fallenTipOwner = null;
-  }
-
-  /** Shows `lines` (one or two columns) as a box; `heading` is the first, bold line. */
-  private showFallenTip(heading: string, lines: string[], columns = 1): void {
-    this.hideFallenTip();
-    const { width: W, height: H } = this.scale;
-    const u = this.u;
-    const pad = 12 * u;
-    const colW = Math.min(columns === 1 ? 270 * u : 150 * u, (W - 40 * u) / columns);
-    const gap = 4 * u;
-    const head = this.text(0, 0, heading, 14, {
-      fontStyle: 'bold',
-      color: '#fcd9a8',
-      wordWrap: { width: colW * columns },
-    }).setOrigin(0.5, 0);
-    const per = Math.ceil(lines.length / columns);
-    // Lay the lines out first (they may wrap), so the box can be sized to them.
-    const items = lines.map((line, i) => {
-      const t = this.text(0, 0, line, 12, {
-        color: '#e5e7eb',
-        align: 'left',
-        wordWrap: { width: colW - 6 * u },
-      })
-        .setOrigin(0, 0)
-        .setDepth(61);
-      return { t, col: Math.floor(i / per) };
-    });
-    const colH = new Array<number>(columns).fill(0);
-    for (const it of items) colH[it.col] += it.t.height + gap;
-    const bodyH = Math.max(...colH);
-    const boxW = colW * columns + pad * 2;
-    const boxH = head.height + 8 * u + bodyH + pad * 2 - gap;
-    const x = W / 2 - boxW / 2;
-    const y = H / 2 - boxH / 2;
-    const g = this.add.graphics().setDepth(60);
-    g.fillStyle(0x0c0a14, 0.97).fillRoundedRect(x, y, boxW, boxH, 12 * u);
-    g.lineStyle(2 * u, COLORS.panelEdge, 1).strokeRoundedRect(x, y, boxW, boxH, 12 * u);
-    this.overlay.push(g);
-    // A tap on the box closes it too.
-    const close = this.add.zone(W / 2, H / 2, boxW, boxH).setDepth(62).setInteractive();
-    close.on('pointerdown', () => this.hideFallenTip());
-    this.overlay.push(close);
-    head.setPosition(W / 2, y + pad).setDepth(61);
-    this.fallenTip.push(g, head, close);
-    const cursor = new Array<number>(columns).fill(y + pad + head.height + 8 * u);
-    for (const it of items) {
-      it.t.setPosition(x + pad + it.col * colW, cursor[it.col]);
-      cursor[it.col] += it.t.height + gap;
-      this.fallenTip.push(it.t);
-    }
-  }
-
-  /**
-   * A chip on the fall screen: a small rounded box with an icon and/or a short label. Hover (mouse) or a tap
-   * or long press (touch) shows the detail box; leaving or tapping again hides it.
-   */
-  private fallenChip(
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    opts: {
-      texture?: string;
-      label?: string;
-      level?: number;
-      color: number;
-      tip?: { heading: string; lines: string[]; columns?: number };
-    },
-  ): void {
-    const u = this.u;
-    const g = this.add.graphics().setDepth(51);
-    g.fillStyle(opts.color, 0.14).fillRoundedRect(x, y, w, h, 10 * u);
-    g.lineStyle(2 * u, opts.color, 0.9).strokeRoundedRect(x, y, w, h, 10 * u);
-    this.overlay.push(g);
-    let tx = x + w / 2;
-    if (opts.texture) {
-      const size = h - 12 * u;
-      const ix = opts.label ? x + 8 * u : x + w / 2 - size / 2;
-      const img = this.add
-        .image(ix, y + h / 2 - size / 2, opts.texture)
-        .setOrigin(0, 0)
-        .setDisplaySize(size, size)
-        .setDepth(52);
-      this.overlay.push(img);
-      if (opts.level !== undefined) {
-        const lv = this.text(ix + size, y + h / 2 + size / 2, String(opts.level), 10, {
-          fontStyle: 'bold',
-          stroke: '#000',
-          strokeThickness: 3,
-        }).setOrigin(1, 1);
-        lv.setDepth(53);
-      }
-      tx = x + 8 * u + size + (w - 16 * u - size) / 2;
-    }
-    if (opts.label) this.text(tx, y + h / 2, opts.label, 14, { fontStyle: 'bold' }).setDepth(52);
-    const tip = opts.tip;
-    if (!tip) return;
-    const zone = this.add
-      .zone(x + w / 2, y + h / 2, w, h)
-      .setDepth(54)
-      .setInteractive({ useHandCursor: true });
-    this.overlay.push(zone);
-    const show = () => {
-      this.fallenTipOwner = zone;
-      this.showFallenTip(tip.heading, tip.lines, tip.columns);
-      this.fallenTipOwner = zone;
-    };
-    zone.on('pointerover', (p: Phaser.Input.Pointer) => {
-      if (!p.wasTouch) show();
-    });
-    zone.on('pointerout', (p: Phaser.Input.Pointer) => {
-      if (!p.wasTouch && this.fallenTipOwner === zone) this.hideFallenTip();
-    });
-    zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (!p.wasTouch) return;
-      if (this.fallenTipOwner === zone) this.hideFallenTip();
-      else show();
-    });
-  }
-
-  /** Lays chips out in centred rows; each entry is its width and a function that draws it. Returns the next y. */
-  private fallenRow(
-    y: number,
-    title: string,
-    color: string,
-    chips: { w: number; draw: (x: number, y: number, h: number) => void }[],
-  ): number {
-    const { width: W } = this.scale;
-    const u = this.u;
-    const head = this.text(W / 2, y, title, 12, { fontStyle: 'bold', color }).setOrigin(0.5, 0);
-    y += head.height + 8 * u;
-    const h = 40 * u;
-    const gap = 8 * u;
-    const maxW = W - this.sa.left - this.sa.right - 40 * u;
-    let line: typeof chips = [];
-    const flush = () => {
-      if (line.length === 0) return;
-      const total = line.reduce((a, c) => a + c.w, 0) + gap * (line.length - 1);
-      let x = W / 2 - total / 2;
-      for (const c of line) {
-        c.draw(x, y, h);
-        x += c.w + gap;
-      }
-      y += h + gap;
-      line = [];
-    };
-    for (const chip of chips) {
-      const used = line.reduce((a, c) => a + c.w, 0) + gap * line.length;
-      if (used + chip.w > maxW) flush();
-      line.push(chip);
-    }
-    flush();
-    return y + 6 * u;
+  /** Chips with tips, drawn into the current overlay. */
+  private chipBoard(): ChipBoard {
+    return new ChipBoard(
+      this,
+      this.u,
+      (o) => {
+        this.overlay.push(o);
+        return o;
+      },
+      { left: this.sa.left, right: this.sa.right },
+    );
   }
 
   /** The fall: black screen, what is gone and what was caught, then back to the Nest. */
   private showFallen(info: RunEndInfo): void {
     this.beginOverlay('runend', 0.96);
-    this.fallenTip = [];
-    this.fallenTipOwner = null;
-    // A tap anywhere else (even on the black) closes an open tip; chips and the tip sit above it.
-    const backdrop = this.add
-      .zone(this.scale.width / 2, this.scale.height / 2, this.scale.width, this.scale.height)
-      .setDepth(50)
-      .setInteractive();
-    backdrop.on('pointerdown', () => this.hideFallenTip());
-    this.overlay.push(backdrop);
+    const board = this.chipBoard();
+    board.attachBackdrop();
     const { width: W, height: H } = this.scale;
     const u = this.u;
     const wide = W > H * 1.3;
@@ -1837,90 +1762,51 @@ export class UIScene extends Phaser.Scene {
     y += (wide ? 26 : 38) * u;
 
     const lostColor = 0xfb7185;
-    const lost: { w: number; draw: (x: number, y: number, h: number) => void }[] = [];
+    const lost: ChipSlot[] = [];
     const build = info.lostBuild;
-    const chipW = 54 * u;
     if (build) {
       const statLinesList = statLines(build.stats).map((l) => `${l.label}: ${l.value}`);
-      lost.push({
-        w: 78 * u,
-        draw: (x, cy, h) =>
-          this.fallenChip(x, cy, 78 * u, h, {
-            label: `Lv ${build.level}`,
-            color: lostColor,
-            tip: { heading: 'Your build', lines: statLinesList, columns: 2 },
-          }),
-      });
-      for (const icon of [...build.weapons, ...build.items]) {
-        lost.push({
-          w: chipW,
-          draw: (x, cy, h) =>
-            this.fallenChip(x, cy, chipW, h, {
-              texture: icon.texture,
-              level: icon.level,
-              color: lostColor,
-              tip: { heading: icon.name, lines: [`Level ${icon.level}`, icon.text] },
-            }),
-        });
-      }
-      for (const mod of build.modifiers) {
-        lost.push({
-          w: chipW,
-          draw: (x, cy, h) =>
-            this.fallenChip(x, cy, chipW, h, {
-              texture: mod.texture,
-              color: 0xc4b5fd,
-              tip: { heading: mod.name, lines: ['Modifier', mod.text] },
-            }),
-        });
-      }
+      lost.push(
+        board.labelSlot(`Lv ${build.level}`, 78, lostColor, {
+          heading: 'Your build',
+          lines: statLinesList,
+          columns: 2,
+        }),
+      );
+      for (const icon of [...build.weapons, ...build.items]) lost.push(board.iconSlot(icon, lostColor));
+      for (const mod of build.modifiers) lost.push(board.iconSlot(mod, 0xc4b5fd, 'Modifier'));
     }
     const lostLoot = info.report?.lootLost ?? {};
     if (lootCount(lostLoot) > 0) {
-      const text = describeLoot(lostLoot);
-      lost.push({
-        w: 70 * u,
-        draw: (x, cy, h) =>
-          this.fallenChip(x, cy, 70 * u, h, {
-            label: `${lootCount(lostLoot)} loot`,
-            color: lostColor,
-            tip: { heading: 'Lost loot', lines: text.split(', ') },
-          }),
-      });
+      lost.push(
+        board.labelSlot(`${lootCount(lostLoot)} loot`, 70, lostColor, {
+          heading: 'Lost loot',
+          lines: describeLoot(lostLoot).split(', '),
+        }),
+      );
     }
-    y = this.fallenRow(y, 'LOST', '#fb7185', lost);
+    y = board.row(y, 'LOST', '#fb7185', lost);
 
     const keptColor = 0x86efac;
-    const kept: { w: number; draw: (x: number, y: number, h: number) => void }[] = [];
+    const kept: ChipSlot[] = [];
     if (info.expeditionEmbers > 0) {
-      const label = embersText(info.expeditionEmbers);
-      kept.push({
-        w: 124 * u,
-        draw: (x, cy, h) =>
-          this.fallenChip(x, cy, 124 * u, h, {
-            label,
-            color: keptColor,
-            tip: {
-              heading: 'Embers caught',
-              lines: [`This expedition: ${info.expeditionEmbers}`, `Last fight: ${info.embers}`],
-            },
-          }),
-      });
+      kept.push(
+        board.labelSlot(embersText(info.expeditionEmbers), 124, keptColor, {
+          heading: 'Embers caught',
+          lines: [`This expedition: ${info.expeditionEmbers}`, `Last fight: ${info.embers}`],
+        }),
+      );
     }
     const savedLoot = info.report?.lootKept ?? {};
     if (lootCount(savedLoot) > 0) {
-      const text = describeLoot(savedLoot);
-      kept.push({
-        w: 90 * u,
-        draw: (x, cy, h) =>
-          this.fallenChip(x, cy, 90 * u, h, {
-            label: `${lootCount(savedLoot)} saved`,
-            color: keptColor,
-            tip: { heading: 'Saved loot', lines: text.split(', ') },
-          }),
-      });
+      kept.push(
+        board.labelSlot(`${lootCount(savedLoot)} saved`, 90, keptColor, {
+          heading: 'Saved loot',
+          lines: describeLoot(savedLoot).split(', '),
+        }),
+      );
     }
-    if (kept.length > 0) y = this.fallenRow(y, 'KEPT', '#86efac', kept);
+    if (kept.length > 0) y = board.row(y, 'KEPT', '#86efac', kept);
 
     const cleared = info.lostBuild?.areas ?? 0;
     const areas = cleared > 0 ? `  ·  ${cleared} ${cleared === 1 ? 'area' : 'areas'} cleared` : '';

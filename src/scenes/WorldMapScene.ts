@@ -35,7 +35,10 @@ import { lootCount, lootGained } from '../logic/expedition';
 import { goHome, homeWay, teleport, walkHome, walkThrough } from '../logic/journey';
 import { describeEarned, earnDeeds } from '../logic/deeds';
 import { hearthBonus } from '../logic/hearth';
-import { computePlayerStats } from '../logic/stats';
+import { computePlayerStats, createStartLoadout } from '../logic/stats';
+import { loadSettings, otherSide, writeSettings, type Settings } from '../logic/settings';
+import { BuildPanel } from '../panels/BuildPanel';
+import { MenuPanel } from '../panels/MenuPanel';
 import {
   blockedBecause,
   isAtHome,
@@ -148,6 +151,9 @@ export class WorldMapScene extends Phaser.Scene {
   private pinch: PinchState | null = null;
   /** Draws the header, panel and edge arrows, which must not zoom with the map */
   private hudCam!: Phaser.Cameras.Scene2D.Camera;
+  /** The pause menu, or the build page it opens (on top of the map); closed otherwise */
+  private menuView: 'closed' | 'menu' | 'build' = 'closed';
+  private menuPanel: { destroy(): void } | null = null;
   private u = 1;
   private rs = 1;
   private sa: SafeArea = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -180,6 +186,8 @@ export class WorldMapScene extends Phaser.Scene {
     this.rewardIcons = [];
     this.tiles = [];
     this.hud = [];
+    this.menuPanel = null;
+    this.menuView = 'closed';
     this.drag = null;
     this.touches = new Map();
     this.pinch = null;
@@ -301,6 +309,9 @@ export class WorldMapScene extends Phaser.Scene {
       this.holdTween = null;
       this.introPanel?.destroy();
       this.introPanel = null;
+      this.menuPanel?.destroy();
+      this.menuPanel = null;
+      this.menuView = 'closed';
     });
   }
 
@@ -445,6 +456,8 @@ export class WorldMapScene extends Phaser.Scene {
     }
     this.layoutFog();
     this.buildHud();
+    // An open menu is drawn again to fit the new size.
+    if (this.menuView !== 'closed') this.showMenu(this.menuView);
   }
 
   /** Fits the fog to the map: its extent and the watchfire positions depend on the hex size. */
@@ -890,11 +903,12 @@ export class WorldMapScene extends Phaser.Scene {
     });
     if (isDevMode()) {
       // DEV: reveal and light all watchfires, side by side in the header.
-      const reveal = this.devRevealButton(W - this.sa.right - 16 * u, this.sa.top + 14 * u);
+      const reveal = this.devRevealButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 14 * u);
       this.devFiresButton(reveal.x - reveal.width - 8 * u, this.sa.top + 14 * u);
       // Below the other two, level with the status line: the row above would cover the title.
-      this.devPathButton(W - this.sa.right - 16 * u, this.sa.top + 44 * u);
+      this.devPathButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 44 * u);
     }
+    this.menuButton(W - this.sa.right - 16 * u - 20 * u, this.sa.top + 14 * u + 20 * u);
     if (questGoals(this.save.quests, this.world, this.save.world).length > 0) {
       this.trackingButton(W - this.sa.right - 16 * u, this.headerH + 10 * u);
     }
@@ -1248,6 +1262,91 @@ export class WorldMapScene extends Phaser.Scene {
     zone.on('pointerout', cancel);
   }
 
+  // ---------------------------------------------------------------- menu
+
+  /** The button in the header's corner that opens the menu. */
+  private menuButton(cx: number, cy: number): void {
+    const u = this.u;
+    const size = 40 * u;
+    const g = this.fixed(this.add.graphics().setDepth(11));
+    g.fillStyle(COLORS.panel, 0.95).fillRoundedRect(cx - size / 2, cy - size / 2, size, size, 10 * u);
+    g.lineStyle(2 * u, COLORS.panelEdge, 1).strokeRoundedRect(
+      cx - size / 2,
+      cy - size / 2,
+      size,
+      size,
+      10 * u,
+    );
+    this.text(cx, cy, '☰', 22, { fontStyle: 'bold', color: '#d4d4d8' }).setOrigin(0.5).setDepth(12);
+    const zone = this.fixed(
+      this.add
+        .zone(cx, cy, size + 8 * u, size + 8 * u)
+        .setDepth(13)
+        .setInteractive({ useHandCursor: true }),
+    );
+    zone.on('pointerup', () => this.showMenu('menu'));
+  }
+
+  /** Opens (or redraws) the menu, or its build page. */
+  private showMenu(view: 'menu' | 'build'): void {
+    this.menuPanel?.destroy();
+    this.menuView = view;
+    const { width: W, height: H } = this.scale;
+    const frame = { width: W, height: H, u: this.u, sa: this.sa };
+    // Everything the panel makes belongs to the HUD camera, fixed on screen.
+    const adopt = (o: Phaser.GameObjects.GameObject) => {
+      (o as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.ScrollFactor).setScrollFactor(0);
+      this.cameras.main.ignore(o);
+    };
+    if (view === 'build') {
+      const expedition = this.save.world.expedition;
+      const loadout = expedition?.build?.loadout ?? createStartLoadout(this.save.mainWeapon);
+      this.menuPanel = new BuildPanel(this, frame, {
+        loadout,
+        stats: computePlayerStats(loadout, hearthBonus(this.save.hearth)),
+        subtitle: expedition?.build
+          ? `Expedition · Level ${expedition.build.level}`
+          : 'What you set out with',
+        shade: true,
+        adopt,
+        onClose: () => this.showMenu('menu'),
+      });
+      return;
+    }
+    const settings = loadSettings(safeStorage());
+    const change = (next: Settings) => {
+      writeSettings(safeStorage(), next);
+      this.showMenu('menu');
+    };
+    this.menuPanel = new MenuPanel(this, frame, {
+      title: 'Menu',
+      buttons: [
+        { label: 'Resume', run: () => this.closeMenu(), primary: true },
+        { label: 'Build & stats', run: () => this.showMenu('build') },
+        {
+          label: `Skills: ${settings.skillSide} side`,
+          run: () => change({ ...settings, skillSide: otherSide(settings.skillSide) }),
+        },
+        {
+          label: `Night light: ${settings.lighting ? 'on' : 'off'}`,
+          run: () => change({ ...settings, lighting: !settings.lighting }),
+        },
+        {
+          label: `Health bar: ${settings.healthBar ? 'on' : 'off'}`,
+          run: () => change({ ...settings, healthBar: !settings.healthBar }),
+        },
+      ],
+      hint: 'These settings apply to every fight.',
+      adopt,
+    });
+  }
+
+  private closeMenu(): void {
+    this.menuPanel?.destroy();
+    this.menuPanel = null;
+    this.menuView = 'closed';
+  }
+
   // ---------------------------------------------------------------- input & actions
 
   private setupInput(): void {
@@ -1287,6 +1386,7 @@ export class WorldMapScene extends Phaser.Scene {
     // Mouse wheel and touchpad: zoom around the pointer. A touchpad pinch arrives as a wheel
     // event with the ctrl key held and small steps, so it gets a stronger factor.
     this.input.on('wheel', (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+      if (this.menuView !== 'closed') return;
       if (!this.onMapArea(p.y)) return;
       const pinchGesture = (p.event as WheelEvent | undefined)?.ctrlKey ?? false;
       const factor = Math.exp(-dy * (pinchGesture ? 0.01 : 0.0015));
@@ -1312,8 +1412,13 @@ export class WorldMapScene extends Phaser.Scene {
     };
     this.input.on('pointerup', release);
     this.input.on('pointerupoutside', release);
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (this.menuView === 'closed') this.showMenu('menu');
+      else if (this.menuView === 'build') this.showMenu('menu');
+      else this.closeMenu();
+    });
     this.input.keyboard?.on('keydown-ENTER', () => {
-      if (!this.selected) return;
+      if (!this.selected || this.menuView !== 'closed') return;
       const kind = travelKind(this.world, this.save.world, this.selected);
       if (kind === 'fight') this.fight(this.selected);
       else if (kind === 'walk') this.walk(this.selected);
