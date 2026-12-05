@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { startExpedition } from './expedition';
 import { hexKey, hexNeighbors, ORIGIN, parseHexKey } from './hex';
-import { brightHexes } from './mapLight';
+import { brightHexes, distantGlow } from './mapLight';
 import { createWorldProgress, lightWatchfire, walkTo } from './worldProgress';
 import { allHexes, generateWorld } from './worldgen';
 
@@ -43,5 +43,24 @@ describe('brightHexes', () => {
     expect(brightHexes(world, home()).has(fire.key)).toBe(false);
     const bright = brightHexes(world, lightWatchfire(home(), fire.key, 1));
     expect(bright.has(fire.key)).toBe(true);
+  });
+});
+
+describe('the glow of a far watchfire', () => {
+  const fire = { q: 6, r: 0 };
+  const seenUpTo = (q: number) => (key: string) => parseHexKey(key).r === 0 && parseHexKey(key).q <= q;
+
+  it('is full next to the land you have seen and fades further out', () => {
+    expect(distantGlow(fire, seenUpTo(5), 5)).toBe(1);
+    const mid = distantGlow(fire, seenUpTo(3), 5);
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+    expect(distantGlow(fire, seenUpTo(1), 5)).toBeGreaterThan(0);
+    expect(distantGlow(fire, seenUpTo(1), 5)).toBeLessThan(mid);
+  });
+
+  it('is dark beyond its range', () => {
+    expect(distantGlow(fire, seenUpTo(0), 5)).toBe(0);
+    expect(distantGlow(fire, () => false, 5)).toBe(0);
   });
 });

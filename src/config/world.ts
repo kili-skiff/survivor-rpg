@@ -36,8 +36,11 @@ export const WORLD = {
   watchfireBlock: 5,
   /** No watchfire closer to the village than this (but the first one, on the road to the tower) */
   watchfireMinRing: 3,
-  /** An unexplored watchfire shows as a faint glow through the dark only this close to where you stand (hexes) */
-  watchfireGlowRange: 6,
+  /**
+   * An unexplored watchfire glows through the dark only this many hexes beyond the land you have seen, fainter
+   * the further out it is, so a few fires always beckon past what you know
+   */
+  watchfireGlowRange: 5,
   /** Lighting a watchfire reveals every hex within this distance */
   watchfireRevealRadius: 3,
   /** The old tower stands in this ring, in a direction from the seed; the land goes on behind it */

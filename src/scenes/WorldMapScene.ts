@@ -22,7 +22,7 @@ import {
   type Hex,
 } from '../logic/hex';
 import { footstepsOf, type Footstep } from '../logic/footsteps';
-import { brightHexes } from '../logic/mapLight';
+import { brightHexes, distantGlow } from '../logic/mapLight';
 import { hash32 } from '../logic/rng';
 import { loadSave, safeStorage, writeSave, type SaveData } from '../logic/save';
 import { lootCount, lootGained } from '../logic/expedition';
@@ -148,6 +148,9 @@ export class WorldMapScene extends Phaser.Scene {
    * without an edge; they are made and dropped as the camera moves.
    */
   private views = new Map<string, HexView>();
+  /** How strongly unexplored watchfires glow, by hex key, for the seen hexes they were worked out for */
+  private glows = new Map<string, number>();
+  private glowsFor: object | null = null;
   /** How far (rings from the village) the camera may roam, worked out for this progress */
   private reachRings = 0;
   private reachFor: WorldProgress | null = null;
@@ -209,6 +212,8 @@ export class WorldMapScene extends Phaser.Scene {
     this.views = new Map();
     this.viewFor = '';
     this.reachFor = null;
+    this.glows = new Map();
+    this.glowsFor = null;
     this.mapDrawnFor = null;
     this.seen = null;
     this.hud = [];
@@ -747,9 +752,19 @@ export class WorldMapScene extends Phaser.Scene {
     }
   }
 
-  /** An unexplored watchfire shows as a glow only within `WORLD.watchfireGlowRange` of where you stand. */
-  private glowInSight(h: WorldHex): boolean {
-    return hexDistance(h.hex, parseHexKey(this.save.world.position)) <= WORLD.watchfireGlowRange;
+  /** How strongly an unexplored watchfire glows (`distantGlow`), worked out once per change of what you have seen. */
+  private distantGlowOf(h: WorldHex): number {
+    const seen = this.seenNow();
+    if (this.glowsFor !== seen) {
+      this.glowsFor = seen;
+      this.glows.clear();
+    }
+    let glow = this.glows.get(h.key);
+    if (glow === undefined) {
+      glow = distantGlow(h.hex, (key) => seen.keys.has(key), WORLD.watchfireGlowRange);
+      this.glows.set(h.key, glow);
+    }
+    return glow;
   }
 
   private lightOf(key: string): number {
@@ -775,9 +790,9 @@ export class WorldMapScene extends Phaser.Scene {
         this.drawBrazier(g, p.x, p.y, s, flicker, 1);
       } else if (this.isVisible(h.key)) {
         this.drawBrazier(g, p.x, p.y, s, flicker, 0.35);
-      } else if (this.glowInSight(h)) {
-        // Seen from afar: only a glow in the dark.
-        const glow = 0.5 + Math.sin(t * 2 + h.hex.q * 3) * 0.2;
+      } else if (this.distantGlowOf(h) > 0) {
+        // Seen from afar: only a glow in the dark, fainter further beyond the land you know.
+        const glow = (0.5 + Math.sin(t * 2 + h.hex.q * 3) * 0.2) * this.distantGlowOf(h);
         for (let i = 0; i < 4; i++)
           g.fillStyle(0xf97316, 0.07 * glow).fillCircle(p.x, p.y, s * (0.9 - i * 0.18));
         g.fillStyle(0xfdba74, 0.8 * glow).fillCircle(p.x, p.y, s * 0.08);
@@ -1153,7 +1168,7 @@ export class WorldMapScene extends Phaser.Scene {
     const key = hexKey(this.selected);
     const h = this.world.hexes.get(key);
     if (!h || !this.isVisible(key)) {
-      if (h?.poi === 'watchfire' && this.glowInSight(h)) {
+      if (h?.poi === 'watchfire' && this.distantGlowOf(h) > 0) {
         return {
           title: 'A distant glow',
           detail: 'Something burns out there in the dark. Travel closer to find out what it is.',
