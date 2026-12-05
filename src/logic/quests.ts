@@ -5,7 +5,7 @@
 import { EMBER_KEY, PHOENIX_FEATHER } from '../config/merchant';
 import { FIRE_QUEST } from '../config/quests';
 import { addLoot } from './expedition';
-import { areNeighbors, hexDistance, ORIGIN, parseHexKey } from './hex';
+import { areNeighbors, hexKey, hexRing, parseHexKey } from './hex';
 import type { SaveData } from './save';
 import type { World } from './worldgen';
 import type { WorldProgress } from './worldProgress';
@@ -48,13 +48,16 @@ export function acceptFireGifts(save: SaveData): SaveData {
 
 /** The unlit watchfire closest to the village: the first one the elder points out. */
 export function nearestWatchfire(world: World, progress: WorldProgress): string | null {
-  let best: { key: string; d: number } | null = null;
-  for (const h of world.hexes.values()) {
-    if (h.poi !== 'watchfire' || progress.litWatchfires.includes(h.key)) continue;
-    const d = hexDistance(h.hex, ORIGIN);
-    if (!best || d < best.d || (d === best.d && h.key < best.key)) best = { key: h.key, d };
+  // Ring by ring outwards; the first ring with an unlit fire decides (by key, so it is always the same one).
+  for (let ring = 1; ring <= world.radius; ring++) {
+    const fires = hexRing(ring)
+      .map((h) => world.hexes.get(hexKey(h)))
+      .filter((h) => h !== undefined && h.poi === 'watchfire' && !progress.litWatchfires.includes(h.key))
+      .map((h) => h!.key)
+      .sort();
+    if (fires.length > 0) return fires[0];
   }
-  return best?.key ?? null;
+  return null;
 }
 
 /** Lighting any watchfire reaches the quest's goal: its reward now waits at the elder. */

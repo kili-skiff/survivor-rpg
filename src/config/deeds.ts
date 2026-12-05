@@ -11,14 +11,15 @@ export type DeedId =
   | 'twoWatchfires'
   | 'fiveWatchfires'
   | 'allWatchfires'
+  | 'twentyWatchfires'
   | 'tower';
 
 /** What has to happen for a deed. Everything here can be read from the saved progress. */
 export type DeedCondition =
   /** Stand on a hex in this ring (or further out) */
   | { kind: 'ring'; ring: number }
-  /** Light this many watchfires ('all': every one on the map) */
-  | { kind: 'watchfires'; count: number | 'all' }
+  /** Light this many watchfires */
+  | { kind: 'watchfires'; count: number }
   /** Reach the old tower (the elder's quest) */
   | { kind: 'tower' };
 
@@ -57,7 +58,7 @@ export const DEEDS: readonly DeedDef[] = [
   {
     id: 'ring8',
     name: 'Edge of the World',
-    description: 'Reach ring 8, the outermost.',
+    description: 'Reach ring 8, where the old tower stands.',
     condition: { kind: 'ring', ring: 8 },
     embers: 100,
   },
@@ -85,9 +86,16 @@ export const DEEDS: readonly DeedDef[] = [
   {
     id: 'allWatchfires',
     name: 'Nightwatch',
-    description: 'Light every watchfire.',
-    condition: { kind: 'watchfires', count: 'all' },
+    description: 'Light ten watchfires.',
+    condition: { kind: 'watchfires', count: 10 },
     embers: 100,
+  },
+  {
+    id: 'twentyWatchfires',
+    name: 'Lightbringer',
+    description: 'Light twenty watchfires.',
+    condition: { kind: 'watchfires', count: 20 },
+    embers: 150,
   },
   {
     id: 'tower',

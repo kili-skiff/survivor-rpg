@@ -9,7 +9,7 @@ import { MAIN_WEAPONS, START_WEAPON } from '../config/weapons';
 import { addLoot, type Loot } from '../logic/expedition';
 import { hexDistance, hexKey, hexNeighbors, ORIGIN, type Hex } from '../logic/hex';
 import type { SaveData } from '../logic/save';
-import type { World } from '../logic/worldgen';
+import { allHexes, type World } from '../logic/worldgen';
 import type { Loadout } from '../logic/stats';
 import { remainingSteps } from '../logic/stats';
 import { availableModifiers, isModifierLevel, rollModifierOptions } from '../logic/modifiers';
@@ -264,7 +264,9 @@ export function devSwapMainWeapon(loadout: Loadout): Loadout {
  * already burns. The map then earns the watchfire deeds as usual (with their embers).
  */
 export function toggleAllWatchfires(world: World, save: SaveData): SaveData {
-  const fires = [...world.hexes.values()].filter((h) => h.poi === 'watchfire').map((h) => h.key);
+  const fires = allHexes(world)
+    .filter((h) => h.poi === 'watchfire')
+    .map((h) => h.key);
   if (fires.every((k) => isLit(save.world, k)))
     return { ...save, world: { ...save.world, litWatchfires: [] } };
   let progress = save.world;

@@ -4,7 +4,7 @@ import { emptySave } from '../logic/save';
 import { isDiscovered } from '../logic/worldProgress';
 import { SEASON } from '../config/world';
 import { areNeighbors, hexDistance, hexKey, hexNeighbors, parseHexKey } from '../logic/hex';
-import { generateWorld } from '../logic/worldgen';
+import { allHexes, generateWorld } from '../logic/worldgen';
 import { BASE_PLAYER_STATS } from '../config/passives';
 import { DEEDS } from '../config/deeds';
 import {
@@ -30,7 +30,7 @@ describe('dev helpers', () => {
   const world = generateWorld(SEASON.seed, SEASON.generatorVersion);
 
   it('jumps to any hex and reveals its neighbours', () => {
-    const plain = [...world.hexes.values()].find((h) => h.ring === 4 && !h.poi)!;
+    const plain = [...allHexes(world)].find((h) => h.ring === 4 && !h.poi)!;
     const save = jumpTo(world, emptySave(), plain.hex);
     expect(save.world.position).toBe(plain.key);
     expect(isDiscovered(save.world, hexKey(hexNeighbors(plain.hex)[0]))).toBe(true);
@@ -38,7 +38,7 @@ describe('dev helpers', () => {
   });
 
   it('lands next to an unlit watchfire, so its fight can still light it', () => {
-    const fire = [...world.hexes.values()].find((h) => h.poi === 'watchfire')!;
+    const fire = [...allHexes(world)].find((h) => h.poi === 'watchfire')!;
     const save = jumpTo(world, emptySave(), fire.hex);
     const pos = parseHexKey(save.world.position);
     expect(areNeighbors(pos, fire.hex)).toBe(true);
@@ -207,7 +207,7 @@ describe('dev: all watchfires', () => {
   it('lights every watchfire and puts them all out again', async () => {
     const { toggleAllWatchfires } = await import('./devLogic');
     const world = generateWorld(SEASON.seed, SEASON.generatorVersion);
-    const fires = [...world.hexes.values()].filter((h) => h.poi === 'watchfire').map((h) => h.key);
+    const fires = [...allHexes(world)].filter((h) => h.poi === 'watchfire').map((h) => h.key);
     const lit = toggleAllWatchfires(world, emptySave());
     expect([...lit.world.litWatchfires].sort()).toEqual([...fires].sort());
     for (const k of fires) expect(isDiscovered(lit.world, k)).toBe(true);

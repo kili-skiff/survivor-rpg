@@ -20,7 +20,7 @@ import {
   toggleTracking,
 } from './quests';
 import { emptySave, migrate } from './save';
-import { generateWorld } from './worldgen';
+import { allHexes, generateWorld } from './worldgen';
 import { travelKind, walkTo } from './worldProgress';
 
 const world = generateWorld('quest-test', SEASON.generatorVersion);
@@ -89,7 +89,7 @@ describe('watchfire quest', () => {
 
   it('points at the watchfire closest to the village', () => {
     const key = nearestWatchfire(world, progress)!;
-    const fires = [...world.hexes.values()].filter((h) => h.poi === 'watchfire');
+    const fires = [...allHexes(world)].filter((h) => h.poi === 'watchfire');
     expect(fires.length).toBeGreaterThan(0);
     const ring = Math.min(...fires.map((h) => h.ring));
     expect(world.hexes.get(key)!.ring).toBe(ring);

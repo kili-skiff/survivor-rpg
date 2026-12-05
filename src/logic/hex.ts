@@ -61,6 +61,16 @@ export function hexesInRadius(radius: number): Hex[] {
   return out.sort((a, b) => hexDistance(a, ORIGIN) - hexDistance(b, ORIGIN));
 }
 
+/** All hexes within `radius` steps of `center`, ordered by distance from it. */
+export function hexesAround(center: Hex, radius: number): Hex[] {
+  return hexesInRadius(radius).map((h) => ({ q: h.q + center.q, r: h.r + center.r }));
+}
+
+/** The hexes exactly `ring` steps from the origin. */
+export function hexRing(ring: number): Hex[] {
+  return hexesInRadius(ring).filter((h) => hexDistance(h, ORIGIN) === ring);
+}
+
 /** Centre of a hex in pixels for a pointy-top layout with the given hex radius. */
 export function hexToPixel(h: Hex, size: number): { x: number; y: number } {
   return { x: size * Math.sqrt(3) * (h.q + h.r / 2), y: size * 1.5 * h.r };
