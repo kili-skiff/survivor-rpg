@@ -1708,7 +1708,8 @@ export class UIScene extends Phaser.Scene {
     const hint = 'Giving up ends the expedition, like falling.';
     if (W > H * 1.3) {
       // Landscape: game actions on the left, settings on the right.
-      const y = Math.max(H * 0.45, this.sa.top + 110 * u);
+      // The block runs from the title (70 above) to the hint (178 below): centred on the screen.
+      const y = Math.max(H / 2 - 54 * u, this.sa.top + 110 * u);
       this.text(W / 2, y - 70 * u, 'Paused', 30, { fontStyle: 'bold' });
       const lx = W / 2 - 115 * u;
       const rx = W / 2 + 115 * u;
@@ -1721,7 +1722,8 @@ export class UIScene extends Phaser.Scene {
       this.text(W / 2, y + 170 * u, hint, 12, { color: '#a1a1aa' });
       return;
     }
-    const y = Math.max(H * 0.38, this.sa.top + 120 * u);
+    // The block runs from the title (76 above) to the hint (362 below): centred on the screen.
+    const y = Math.max(H / 2 - 143 * u, this.sa.top + 120 * u);
     this.text(W / 2, y - 76 * u, 'Paused', 34, { fontStyle: 'bold' });
     this.button(W / 2, y, 'Resume', resume);
     this.button(W / 2, y + 64 * u, 'Build & stats', buildPage, false);
