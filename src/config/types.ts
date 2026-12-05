@@ -1,3 +1,4 @@
+import type { EventId } from './events';
 // Shared types for all game data. No Phaser imports here!
 
 import type { CharacterSpriteId } from './sprites';
@@ -254,10 +255,12 @@ export type FightGoal =
   | { kind: 'survive'; durationSec: number }
   | { kind: 'hunt'; kills: number }
   /** Search the dark until the cold watchfire shows up (`searchSec` of moving), then light it by standing next to it */
-  | { kind: 'light'; searchSec: number; litSec: number };
+  | { kind: 'light'; searchSec: number; litSec: number }
+  /** An event hex ("?", config/events.ts): walk up to what waits there; `trap` only for the hut */
+  | { kind: 'event'; event: EventId; trap: boolean };
 export type GoalKind = FightGoal['kind'];
-/** Goals an ordinary hex can roll; the others belong to places (a watchfire always asks for light). */
-export type RolledGoalKind = Exclude<GoalKind, 'light'>;
+/** Goals an ordinary hex can roll; the others belong to places (a watchfire always asks for light) or events. */
+export type RolledGoalKind = Exclude<GoalKind, 'light' | 'event'>;
 
 /** What clearing a hex brings on top of the fight itself (config/rewards.ts, logic/rewards.ts). */
 export type RewardKind = 'embers' | 'chest' | 'card' | 'heal' | 'herbs';

@@ -12,6 +12,7 @@ import {
   pixelToHex,
   type Hex,
 } from './hex';
+import { eventForHex } from './events';
 import { goalForHex } from './goals';
 import { rewardForHex } from './rewards';
 import { createRng, hash32, hashFloat, seedFromString } from './rng';
@@ -422,8 +423,15 @@ function closest<T>(items: readonly T[], score: (item: T) => number): T {
  * number of finished expeditions: the hex's goal stays the same for one expedition and changes with the next.
  * `fireLit`: the hex's watchfire already burns.
  */
-export function segmentForHex(h: WorldHex, expedition = 0, fireLit = false): SegmentDef {
+export function segmentForHex(
+  h: WorldHex,
+  expedition = 0,
+  fireLit = false,
+  /** The world the hex belongs to: only with it can a hex hold an event (that looks at its neighbours) */
+  world?: World,
+): SegmentDef {
   const biome = BIOMES[h.biome];
+  const event = world ? eventForHex(world, h, expedition, SEASON.seed) : null;
   const steps = Math.max(0, h.ring - 1);
   const durationSec = Math.min(
     WORLD.maxDurationSec,
@@ -432,14 +440,17 @@ export function segmentForHex(h: WorldHex, expedition = 0, fireLit = false): Seg
   return {
     id: `hex:${h.key}`,
     name: h.poi && h.poi !== 'village' ? `${biome.name} · ${POIS[h.poi].name}` : biome.name,
-    goal: goalForHex(h, durationSec, expedition, SEASON.seed, fireLit),
-    reward: rewardForHex(h, expedition, SEASON.seed),
+    // An event hex is quiet: no goal to fight for and no reward beyond what waits there.
+    goal: event
+      ? { kind: 'event', event: event.id, trap: event.trap }
+      : goalForHex(h, durationSec, expedition, SEASON.seed, fireLit),
+    reward: event ? null : rewardForHex(h, expedition, SEASON.seed),
     durationSec,
     warningSec: WORLD.warningSec,
     difficultyOffsetSec: steps * WORLD.difficultyOffsetPerRingSec,
     groundTint: biome.groundTint,
     biome: h.biome,
-    herbs: h.herbs ? { biome: h.biome, ring: h.ring } : null,
+    herbs: h.herbs && !event ? { biome: h.biome, ring: h.ring } : null,
   };
 }
 

@@ -17,7 +17,7 @@ import {
   type HitEffects,
   type HitMods,
 } from '../logic/hitEffects';
-import type { EnemyDef } from '../config/types';
+import type { EnemyDef, EnemyId } from '../config/types';
 import { Enemy } from '../entities/Enemy';
 import { DIRECTOR } from '../config/director';
 import {
@@ -61,6 +61,9 @@ export class EnemySystem {
   private readonly director = new SpawnDirector(Math.random);
   /** Golden rings under elites, so they stand out from the horde */
   private readonly eliteRings: Phaser.GameObjects.Graphics;
+  /** Health bars over hurt enemies and elites (a device setting) */
+  private readonly bars: Phaser.GameObjects.Graphics;
+  showBars = false;
   private ring: RingModifiers = ringModifiers(1);
   private elites = 0;
   /** Steers the horde so it stays a loose crowd */
@@ -93,6 +96,7 @@ export class EnemySystem {
   ) {
     this.group = scene.physics.add.group({ classType: Enemy, maxSize: BALANCE.maxEnemiesHardCap });
     this.eliteRings = scene.add.graphics().setDepth(1.9);
+    this.bars = scene.add.graphics().setDepth(4);
     this.corpses = scene.add.group({ classType: Phaser.GameObjects.Sprite, maxSize: MAX_CORPSES });
     this.bursts = new BurstFx(scene, now, COLORS.bolt);
   }
@@ -308,13 +312,71 @@ export class EnemySystem {
 
   /** One enemy of a type that fits the fight time and ring, normal or elite. */
   private spawnAt(x: number, y: number, runTime: number, fightTime: number): void {
-    const def = pickEnemy(runTime, ENEMY_LIST, Math.random, this.ringNumber);
+    this.spawnOne(x, y, runTime, fightTime, Math.random() < this.elites);
+  }
+
+  /**
+   * One enemy of a type that fits the fight time and ring (or of the type `kind`); an elite gets `eliteHpMul`
+   * times an elite's health.
+   */
+  private spawnOne(
+    x: number,
+    y: number,
+    runTime: number,
+    fightTime: number,
+    elite: boolean,
+    eliteHpMul = 1,
+    kind?: EnemyId,
+  ): void {
+    const def = kind ? ENEMIES[kind] : pickEnemy(runTime, ENEMY_LIST, Math.random, this.ringNumber);
     const e = this.group.get(x, y, def.texture) as Enemy | null;
     if (!e) return;
-    const elite = Math.random() < this.elites;
-    const hp = enemyHpMultiplier(fightTime) * this.ring.hp * (elite ? ELITE.hp : 1) * this.hpMul;
+    const hp = enemyHpMultiplier(fightTime) * this.ring.hp * (elite ? ELITE.hp * eliteHpMul : 1) * this.hpMul;
     e.spawn(def, x, y, hp, this.ring.damage * (elite ? ELITE.damage : 1), elite);
     e.placedAt = this.now();
+  }
+
+  /**
+   * An ambush (event hexes): `count` enemies close in from all around at once, just outside the view; the first
+   * `elites` of them are elites.
+   */
+  ambush(count: number, elites: number, runTime: number, fightTime: number): void {
+    const dist = this.viewDiag / 2 + 20;
+    const turn = Math.random() * Math.PI * 2;
+    for (let i = 0; i < count; i++) {
+      const a = turn + (i / count) * Math.PI * 2;
+      this.spawnOne(
+        this.target.x + Math.cos(a) * dist,
+        this.target.y + Math.sin(a) * dist,
+        runTime,
+        fightTime,
+        i < elites,
+      );
+    }
+  }
+
+  /** One elite of the type `kind` right at (x, y) with `hpMul` times an elite's health (a beast that wakes up). */
+  eliteAt(x: number, y: number, kind: EnemyId, runTime: number, fightTime: number, hpMul: number): void {
+    this.spawnOne(x, y, runTime, fightTime, true, hpMul, kind);
+  }
+
+  /** A small bar over every hurt enemy and every elite, when switched on. */
+  private drawBars(): void {
+    const g = this.bars;
+    g.clear();
+    if (!this.showBars) return;
+    for (const e of this.live) {
+      if (!e.elite && e.hp >= e.maxHp) continue;
+      const w = Math.max(22, e.radius * 2.2);
+      const h = e.elite ? 5 : 4;
+      const x = e.x - w / 2;
+      // Sheets have empty space above the head; placeholder textures do not.
+      const y = e.look ? e.y - e.displayHeight * 0.3 : e.y - e.displayHeight / 2 - 6;
+      const frac = Phaser.Math.Clamp(e.hp / e.maxHp, 0, 1);
+      g.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, w + 2, h + 2);
+      g.fillStyle(0x3f3f46, 1).fillRect(x, y, w, h);
+      g.fillStyle(e.elite ? ELITE.tint : 0xef4444, 1).fillRect(x, y, w * frac, h);
+    }
   }
 
   update(): void {
@@ -432,6 +494,7 @@ export class EnemySystem {
 
       live.push(e);
     }
+    this.drawBars();
 
     // Where each one goes: toward the player, around its neighbours, with a drift of its own.
     this.targetVelocity.update(px, py, now);

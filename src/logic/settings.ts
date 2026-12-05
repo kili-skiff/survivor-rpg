@@ -14,12 +14,14 @@ export interface Settings {
   lighting: boolean;
   /** Small health bar under the player in fights. */
   healthBar: boolean;
+  /** Health bars over hurt enemies and elites in fights. */
+  enemyBars: boolean;
   /** The hint on the menu of places in the village was seen (the menu opened once). */
   villageTipSeen: boolean;
 }
 
 export function defaultSettings(): Settings {
-  return { skillSide: 'right', lighting: true, healthBar: true, villageTipSeen: false };
+  return { skillSide: 'right', lighting: true, healthBar: true, enemyBars: false, villageTipSeen: false };
 }
 
 /** Reads settings leniently: unknown or broken values fall back to the defaults. */
@@ -31,6 +33,7 @@ export function parseSettings(raw: unknown): Settings {
     skillSide: data.skillSide === 'left' || data.skillSide === 'right' ? data.skillSide : base.skillSide,
     lighting: typeof data.lighting === 'boolean' ? data.lighting : base.lighting,
     healthBar: typeof data.healthBar === 'boolean' ? data.healthBar : base.healthBar,
+    enemyBars: typeof data.enemyBars === 'boolean' ? data.enemyBars : base.enemyBars,
     villageTipSeen: data.villageTipSeen === true,
   };
 }
@@ -50,6 +53,19 @@ export function writeSettings(storage: KeyValueStorage | undefined, settings: Se
   } catch {
     // Storage unavailable (e.g. private mode): the setting only lasts for this session.
   }
+}
+
+/** Which health bars show, as one setting: the player's ("you"), also the enemies' ("all"), or none. */
+export function healthBarsLabel(s: Settings): string {
+  if (s.enemyBars) return s.healthBar ? 'all' : 'enemies';
+  return s.healthBar ? 'you' : 'off';
+}
+
+/** The next step of the health bars setting: you, all, off, and around again. */
+export function nextHealthBars(s: Settings): Settings {
+  if (s.healthBar && !s.enemyBars) return { ...s, enemyBars: true };
+  if (s.healthBar && s.enemyBars) return { ...s, healthBar: false, enemyBars: false };
+  return { ...s, healthBar: true, enemyBars: false };
 }
 
 export function otherSide(side: Side): Side {

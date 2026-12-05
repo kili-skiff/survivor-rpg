@@ -57,7 +57,9 @@ import {
 import { loadSave, recordRun, safeStorage, writeSave, type SaveData } from '../logic/save';
 import { loadSettings } from '../logic/settings';
 import type { RunOutcome } from '../logic/segment';
-import { foundPlacement, isGoalDone } from '../logic/goals';
+import { foundPlacement, isGoalDone, type GoalState } from '../logic/goals';
+import { eventCard, type EventCard } from '../logic/events';
+import { EVENT_HEXES } from '../config/events';
 import {
   computePlayerStats,
   computeSkillStats,
@@ -97,6 +99,7 @@ import { visionRange } from '../logic/vision';
 import { LanternSystem } from '../systems/LanternSystem';
 import { LightingSystem } from '../systems/LightingSystem';
 import { WatchfireSystem } from '../systems/WatchfireSystem';
+import { EventSystem } from '../systems/EventSystem';
 import {
   autopilotDirection,
   devMainWeapon,
@@ -254,6 +257,16 @@ export class GameScene extends Phaser.Scene {
   private dyingSince: number | null = null;
   /** The cold watchfire of a "find the light" fight, or null */
   private watchfire: WatchfireSystem | null = null;
+  /** The thing waiting on an event hex ("?", config/events.ts), or null */
+  private eventSys: EventSystem | null = null;
+  /** Where the event is: waiting to be reached, its card open, the beast getting up, a fight it started, or all done */
+  private eventStage: 'explore' | 'card' | 'waking' | 'fight' | 'done' = 'explore';
+  /** The event's card while it is open */
+  private eventCardShown: EventCard | null = null;
+  /** What the event gives once its fight is won */
+  private eventAfterFight: { chest: boolean; embers: number } | null = null;
+  /** Game clock (ms) when the event was done; the fight ends `EVENT_HEXES.quietSec` later */
+  private eventDoneAt = 0;
   /** Seconds the player has moved through the dark looking for the watchfire */
   private searched = 0;
   /** The hex's reward was given (or its menu opened) once the goal was reached */
@@ -316,6 +329,11 @@ export class GameScene extends Phaser.Scene {
     this.rewardGiven = false;
     this.endAfterMenu = false;
     this.watchfire = null;
+    this.eventSys = null;
+    this.eventStage = 'explore';
+    this.eventCardShown = null;
+    this.eventAfterFight = null;
+    this.eventDoneAt = 0;
 
     let controls = this.registry.get('input') as InputState | undefined;
     if (!controls) {
@@ -364,7 +382,9 @@ export class GameScene extends Phaser.Scene {
     const saved = loadSave(safeStorage());
     const hexInfo = this.hexKey ? seasonWorld().hexes.get(this.hexKey) : undefined;
     const fireLit = this.hexKey !== null && saved.world.litWatchfires.includes(this.hexKey);
-    let segment = hexInfo ? segmentForHex(hexInfo, saved.world.expeditions, fireLit) : DEFAULT_SEGMENT;
+    let segment = hexInfo
+      ? segmentForHex(hexInfo, saved.world.expeditions, fireLit, seasonWorld())
+      : DEFAULT_SEGMENT;
     this.ring = hexInfo?.ring ?? 1;
     // DEV: the test arena: no goal that ends it, its own ring, every bit of damage measured.
     this.devArena = this.devArenaOn ? newArenaState() : null;
@@ -484,6 +504,7 @@ export class GameScene extends Phaser.Scene {
         ...[this.lantern.light(this.time.now)].filter((l) => l !== null),
         ...this.herbs.lights(),
         ...[this.watchfire?.light() ?? null].filter((l) => l !== null),
+        ...[this.eventSys?.light() ?? null].filter((l) => l !== null),
         ...this.pickups.chests().map((c) => ({ ...c, radius: LIGHT.chestRadius, color: LIGHT.chestColor })),
       ],
       () => this.enemies.group.getChildren() as Enemy[],
@@ -493,6 +514,7 @@ export class GameScene extends Phaser.Scene {
     const settings = loadSettings(safeStorage());
     this.lighting.setEnabled(settings.lighting);
     this.healthBar.setEnabled(settings.healthBar);
+    this.enemies.showBars = settings.enemyBars;
     this.lighting.setRadiusScale(this.run.stats.light);
     this.lighting.setLightsAll(lanternLightsAll(this.lanternLevel) || this.devFullLight()); // DEV: full light
 
@@ -526,6 +548,11 @@ export class GameScene extends Phaser.Scene {
   /** The small health bar under the player on or off (from the pause menu). */
   setHealthBar(on: boolean): void {
     this.healthBar.setEnabled(on);
+  }
+
+  /** Health bars over enemies on or off (from the pause menu). */
+  setEnemyBars(on: boolean): void {
+    this.enemies.showBars = on;
   }
 
   /** Night lighting on or off (from the pause menu). */
@@ -586,7 +613,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   pauseGame(): boolean {
-    if (!this.run.started || !this.run.alive || this.levelUpOpen || this.chestOpen || this.scene.isPaused())
+    if (
+      !this.run.started ||
+      !this.run.alive ||
+      this.levelUpOpen ||
+      this.chestOpen ||
+      this.eventStage === 'card' ||
+      this.scene.isPaused()
+    )
       return false;
     this.controls.reset();
     this.scene.pause();
@@ -594,7 +628,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   resumeGame(): void {
-    if (this.levelUpOpen || this.chestOpen || !this.run.alive) return;
+    if (this.levelUpOpen || this.chestOpen || this.eventStage === 'card' || !this.run.alive) return;
     this.controls.reset();
     this.scene.resume();
   }
@@ -636,6 +670,120 @@ export class GameScene extends Phaser.Scene {
     // A breather, so the way to the fire is not blocked by fresh enemies.
     this.enemies.calm(DIRECTOR.foundCalmSec);
     this.events.emit('firefound');
+  }
+
+  /** How far the fight's goal is, for the check and the HUD's counter. */
+  goalState(): GoalState {
+    const fighting = this.eventStage === 'fight';
+    // An event is done once it is over, the place has been quiet a moment and no chest is left on the ground.
+    const eventDone =
+      this.eventStage === 'done' &&
+      this.clock - this.eventDoneAt >= EVENT_HEXES.quietSec * 1000 &&
+      this.pickups.chests().length === 0;
+    return {
+      time: this.run.time,
+      kills: this.run.kills,
+      lit: this.run.lit,
+      found: this.run.found,
+      eventDone,
+      eventLeft: fighting ? this.enemies.group.countActive(true) : undefined,
+    };
+  }
+
+  /** Edge arrow to what waits on an event hex while it is off screen. */
+  eventIndicator(): EdgeIndicator | null {
+    return this.run.alive && this.eventSys ? this.eventSys.indicator(this.viewW, this.viewH) : null;
+  }
+
+  /**
+   * An event hex: a few seconds in, the thing appears a way off in the dark, ahead of where the player walks
+   * (`EVENT_HEXES.appearSec`), so whichever way they go leads to it.
+   */
+  private placeEvent(): void {
+    const goal = this.run.segment.goal;
+    if (this.eventSys || goal.kind !== 'event' || this.run.time < EVENT_HEXES.appearSec) return;
+    const v = this.player.velocity;
+    const walking = v.lengthSq() > 100;
+    const angle = walking
+      ? Math.atan2(v.y, v.x) + (Math.random() * 2 - 1) * EVENT_HEXES.aimJitter
+      : Math.random() * Math.PI * 2;
+    this.eventSys = new EventSystem(this, this.player, goal.event, angle);
+  }
+
+  /**
+   * The event: once it is reached its card opens (the game pauses); a fight it started is won when its last
+   * enemy falls, and then gives what was promised.
+   */
+  private updateEvent(): void {
+    const ev = this.eventSys!;
+    const goal = this.run.segment.goal;
+    ev.update();
+    if (this.eventStage === 'explore' && ev.reached && goal.kind === 'event') {
+      this.eventStage = 'card';
+      this.eventCardShown = eventCard({ id: goal.event, trap: goal.trap }, this.ring);
+      this.controls.reset();
+      this.scene.pause();
+      this.events.emit('eventcard', this.eventCardShown);
+      return;
+    }
+    if (this.eventStage === 'fight' && this.enemies.group.countActive(true) === 0) {
+      const after = this.eventAfterFight;
+      this.eventAfterFight = null;
+      this.finishEvent();
+      if (after && after.embers > 0) this.showEmbers(this.gainEmbers(after.embers));
+      if (after?.chest) this.openChest(rollChest(this.run.loadout, this.ring, Math.random));
+    }
+  }
+
+  /** The player picked option `index` on the event's card. */
+  chooseEvent(index: number): void {
+    const card = this.eventCardShown;
+    const ev = this.eventSys;
+    if (this.eventStage !== 'card' || !card || !ev) return;
+    const option = card.options[index];
+    if (!option) return;
+    this.eventCardShown = null;
+    this.controls.reset();
+    this.scene.resume();
+    const runTime = this.run.time + this.run.segment.difficultyOffsetSec;
+    const outcome = option.outcome;
+    switch (outcome.kind) {
+      case 'embers':
+        if (ev.event === 'lantern') ev.vanish();
+        this.showEmbers(this.gainEmbers(outcome.amount));
+        this.finishEvent();
+        return;
+      case 'chest':
+        this.finishEvent();
+        this.openChest(rollChest(this.run.loadout, this.ring, Math.random));
+        return;
+      case 'ambush':
+        this.eventStage = 'fight';
+        this.eventAfterFight = { chest: true, embers: 0 };
+        this.enemies.ambush(outcome.enemies, 1, runTime, this.run.time);
+        this.events.emit('eventhint', 'Ambush! Beat them all.');
+        return;
+      case 'wake':
+        // It gets up first; the fight starts once it stands.
+        this.eventStage = 'waking';
+        this.eventAfterFight = { chest: true, embers: outcome.embers };
+        this.events.emit('eventhint', 'It wakes!');
+        ev.wake(() => {
+          if (this.eventStage !== 'waking') return;
+          this.enemies.eliteAt(ev.x, ev.y, outcome.beast, runTime, this.run.time, outcome.hpMul);
+          this.eventStage = 'fight';
+        });
+        return;
+    }
+  }
+
+  private finishEvent(): void {
+    this.eventStage = 'done';
+    this.eventDoneAt = this.clock;
+  }
+
+  private showEmbers(embers: number): void {
+    this.numbers.show(this.player.x, this.player.y - 26, `+${embersText(embers)}`, '#fdba74', true);
   }
 
   /** Edge arrow to the cold watchfire while it is off screen (goal "find the light"). */
@@ -1090,7 +1238,8 @@ export class GameScene extends Phaser.Scene {
       desperation: this.run.stats.desperation,
       surge: this.clock < this.surgeUntil ? BOONS.surgeBonus : 0,
     });
-    if (this.devArena?.mode !== 'dummies') {
+    // Event hexes are quiet: no waves, only the enemies an event brings all at once.
+    if (this.devArena?.mode !== 'dummies' && this.run.segment.goal.kind !== 'event') {
       this.enemies.spawn(dms, this.run.time + this.run.segment.difficultyOffsetSec, this.run.time);
     } // DEV: no horde while the arena shows dummies
     this.enemies.update();
@@ -1108,6 +1257,8 @@ export class GameScene extends Phaser.Scene {
       this.run.lit = this.watchfire.progress;
       this.run.found = this.watchfire.found;
     }
+    if (this.run.segment.goal.kind === 'event') this.placeEvent();
+    if (this.eventSys) this.updateEvent();
     this.run.herbsGathered = this.herbs.gatheredCount;
     this.numbers.update(dt);
 
@@ -1116,14 +1267,8 @@ export class GameScene extends Phaser.Scene {
     const goal = this.run.segment.goal;
     if (goal.kind === 'survive' && goal.durationSec - this.run.time <= DIRECTOR.finaleLeadSec)
       this.enemies.finale();
-    const goalState = {
-      time: this.run.time,
-      kills: this.run.kills,
-      lit: this.run.lit,
-      found: this.run.found,
-    };
     if (this.devArena) return; // DEV: the test arena has no goal
-    if (isGoalDone(this.run.segment.goal, goalState) || this.devCleared) this.reachGoal(); // DEV: clear area
+    if (isGoalDone(this.run.segment.goal, this.goalState()) || this.devCleared) this.reachGoal(); // DEV: clear area
   }
 
   /** Recomputes all stats after the loadout changed and creates newly acquired weapons. */
