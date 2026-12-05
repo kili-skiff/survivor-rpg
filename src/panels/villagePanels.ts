@@ -37,7 +37,8 @@ export interface VillagePanelHost {
 
 /** Why the player just arrived in the village, to show what came home with them. */
 export interface Arrival {
-  reason: 'returned' | 'fallen';
+  /** Walked home (`returned`), fell, or burnt a Phoenix Feather (wakes in the Nest's fire like a fall, but keeps all) */
+  reason: 'returned' | 'fallen' | 'feather';
   /** Loot added to the stash */
   kept: Loot;
   /** Loot lost on the way (only when fallen) */

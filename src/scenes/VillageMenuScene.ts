@@ -76,7 +76,8 @@ export class VillageMenuScene extends Phaser.Scene {
     this.panel = null;
     this.cameras.main.setBackgroundColor(0x17131f);
     // Waking up in the Nest: out of the dark (the walkable village plays the whole rebirth).
-    if (this.data0.arrival?.reason === 'fallen') this.cameras.main.fadeIn(REBIRTH.fadeInMs, 0, 0, 0);
+    if (this.data0.arrival?.reason === 'fallen' || this.data0.arrival?.reason === 'feather')
+      this.cameras.main.fadeIn(REBIRTH.fadeInMs, 0, 0, 0);
     this.build();
     this.scale.on('resize', this.build, this);
     this.events.once('shutdown', () => {

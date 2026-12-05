@@ -40,8 +40,10 @@ export const REBIRTH = {
   /** Share of each step that is the lunge (the rest he stands and gasps) */
   stepShare: 0.65,
   straightenMs: 500,
-  /** A tap skips the rest, but only after this long */
+  /** Holding a tap or key skips the rest, but only after this long */
   skipAfterMs: 700,
+  /** How long it must be held to skip (ms) */
+  skipHoldMs: 800,
 } as const;
 
 /** The village is his again at this moment */

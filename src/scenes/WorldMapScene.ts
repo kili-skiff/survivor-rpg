@@ -1487,9 +1487,11 @@ export class WorldMapScene extends Phaser.Scene {
   /** Coming home ends the expedition: save, then show what was brought back. */
   private arriveHome(next: SaveData): void {
     const kept = lootGained(this.save.stash, next.stash);
+    // A burnt Phoenix Feather wakes him in the Nest's fire; walking home brings him to the gate.
+    const reason = next.feathers < this.save.feathers ? 'feather' : 'returned';
     this.commit(next);
     expeditionHome(); // DEV: expedition stats
-    const data: VillageSceneData = { arrival: { reason: 'returned', kept, lost: {} } };
+    const data: VillageSceneData = { arrival: { reason, kept, lost: {} } };
     this.scene.start('Village', data);
   }
 
