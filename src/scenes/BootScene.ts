@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { loadSave, safeStorage } from '../logic/save';
 import { GROUND_TEXTURES } from '../config/ground';
 import { DECOR_ATLAS, GROUND_PATCHES } from '../config/decor';
 import { LANTERN_LOOKS } from '../config/merchant';
@@ -763,7 +764,8 @@ export class BootScene extends Phaser.Scene {
     });
 
     g.destroy();
-    this.scene.start('WorldMap');
+    // A new game starts in the village, where the elder waits with the lantern; after that, on the map.
+    this.scene.start(loadSave(safeStorage()).quests.fire === 'offered' ? 'Village' : 'WorldMap');
   }
 }
 

@@ -16,10 +16,14 @@ import { embersOf, embersText } from '../logic/merchant';
 import {
   describeArrival,
   hasNews,
+  newsLine,
+  newsMark,
+  newsOf,
   openVillagePanel,
   type VillagePanel,
   type VillagePanelId,
 } from '../panels/villagePanels';
+import { RewardCard, type RewardCardContent } from '../panels/RewardCard';
 import { devButtonStyle, isDevMode } from '../dev/devMode'; // DEV:
 import { copyExpeditionStats, copyToast } from '../dev/expeditionStatsStore'; // DEV:
 import { SHOW_RESET_BUTTON } from '../config/build';
@@ -50,6 +54,8 @@ export class VillageMenuScene extends Phaser.Scene {
   private objects: Phaser.GameObjects.GameObject[] = [];
   private openPanel: PanelId | null = null;
   private panel: VillagePanel | null = null;
+  /** A reward handed over (e.g. a quest handed in), shown on top of the panels */
+  private rewardCard: RewardCard | null = null;
 
   constructor() {
     super('VillageMenu');
@@ -80,8 +86,11 @@ export class VillageMenuScene extends Phaser.Scene {
       this.cameras.main.fadeIn(REBIRTH.fadeInMs, 0, 0, 0);
     this.build();
     this.scale.on('resize', this.build, this);
+    this.scale.on('resize', this.closeReward, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.build, this);
+      this.scale.off('resize', this.closeReward, this);
+      this.closeReward();
       this.panel?.destroy();
       this.panel = null;
     });
@@ -93,6 +102,25 @@ export class VillageMenuScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- state changes
+
+  /** A reward card on top of everything; a tap closes it. */
+  private showReward(card: RewardCardContent): void {
+    this.closeReward();
+    const { width: W, height: H } = this.scale;
+    this.rewardCard = new RewardCard(
+      this,
+      { width: W, height: H, u: this.u, sa: this.sa },
+      {
+        ...card,
+        onClose: () => this.closeReward(),
+      },
+    );
+  }
+
+  private closeReward(): void {
+    this.rewardCard?.destroy();
+    this.rewardCard = null;
+  }
 
   /** Saves a changed save and redraws everything. */
   private commit(save: SaveData): void {
@@ -174,9 +202,8 @@ export class VillageMenuScene extends Phaser.Scene {
 
     const arrival = this.data0.arrival;
     if (arrival) {
-      const news =
-        this.save.quests.tower === 'offered' ? ` ${VILLAGERS.elder.name} wants to speak with you.` : '';
-      const t = this.text(left, y, describeArrival(arrival) + news, 14, {
+      const line = newsLine(this.save, 'elder');
+      const t = this.text(left, y, describeArrival(arrival) + (line ? ` ${line}` : ''), 14, {
         color: arrival.reason === 'fallen' ? '#fde68a' : '#bbf7d0',
         wordWrap: { width: right - left },
       });
@@ -210,6 +237,8 @@ export class VillageMenuScene extends Phaser.Scene {
       this.panel = openVillagePanel(this, { width: W, height: H, u, sa: this.sa }, this.openPanel, {
         save: this.save,
         commit: (save) => this.commit(save),
+        setOut: () => this.setOut(),
+        celebrate: (card) => this.showReward(card),
         close: () => this.showPanel(null),
       });
     }
@@ -408,7 +437,7 @@ export class VillageMenuScene extends Phaser.Scene {
       }).setOrigin(0, 0.5);
       if (news) {
         g.fillStyle(COLORS.accent, 1).fillCircle(vx + vw - 16 * u, y + villagersH / 2, 10 * u);
-        this.text(vx + vw - 16 * u, y + villagersH / 2, '!', 14, {
+        this.text(vx + vw - 16 * u, y + villagersH / 2, newsMark(newsOf(this.save, id)), 14, {
           fontStyle: 'bold',
           color: '#1c1917',
         }).setOrigin(0.5);
@@ -542,7 +571,12 @@ export class VillageMenuScene extends Phaser.Scene {
     zone.on('pointerup', onClick);
   }
 
+  /** Off to the map; before the elder's first talk the way leads to him instead. */
   private setOut(): void {
+    if (this.save.quests.fire === 'offered') {
+      this.showPanel('elder');
+      return;
+    }
     this.scene.start('WorldMap');
   }
 

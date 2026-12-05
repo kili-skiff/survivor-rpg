@@ -44,6 +44,8 @@ export interface StationDef {
   action: string;
   /** Texture of its symbol (drawn in BootScene) */
   icon: string;
+  /** The villager who stands there: you talk to them wherever they stand, not at the place's box */
+  villager?: VillagerSpriteId;
 }
 
 /** In the order of the menu of places */
@@ -68,6 +70,7 @@ export const STATIONS: readonly StationDef[] = [
     info: 'Lanterns, recipes, feathers',
     action: 'Trade',
     icon: 'place-merchant',
+    villager: 'trader',
   },
   {
     id: 'armory',
@@ -75,8 +78,16 @@ export const STATIONS: readonly StationDef[] = [
     info: 'Choose your main weapon',
     action: 'Choose a weapon',
     icon: 'place-armory',
+    villager: 'smith',
   },
-  { id: 'elder', short: 'Elder', info: 'News and quests', action: 'Talk', icon: 'place-elder' },
+  {
+    id: 'elder',
+    short: 'Elder',
+    info: 'News and quests',
+    action: 'Talk',
+    icon: 'place-elder',
+    villager: 'elder',
+  },
   { id: 'deeds', short: 'Deeds', info: 'What you have done', action: 'Read the deeds', icon: 'place-deeds' },
   { id: 'house', short: 'House', info: 'Your stash and belt', action: 'Stash and belt', icon: 'place-house' },
 ];
@@ -120,6 +131,12 @@ export const VILLAGE = {
   villagerTurnNear: 130,
   /** Their feet in the 64 px frame, from the top (px) */
   villagerFeetY: 54,
+  /** You can use a place from this far around its box: beside, above or below it (px) */
+  stationReach: 16,
+  /** Around a villager's feet, the box where you talk to them (before `stationReach` is added; px) */
+  villagerBox: 40,
+  /** Walking to a villager ends this far below their feet, in front of them (px) */
+  villagerFront: 20,
   /** They breathe: how much taller at the top of a breath, and how long one breath takes (ms) */
   villagerBreath: 0.018,
   villagerBreathMs: 1900,

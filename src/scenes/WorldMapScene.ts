@@ -5,17 +5,9 @@ import { LANTERN_LOOKS, lanternLook, type LanternLook } from '../config/merchant
 import { MAP_FOG } from '../config/mapFog';
 import { BIOMES, POIS } from '../config/world';
 import { CHARACTER_SPRITES, SHEET } from '../config/sprites';
-import { FIRE_QUEST, TOWER_QUEST, VILLAGERS } from '../config/quests';
-import { DialoguePanel } from '../panels/DialoguePanel';
+import { TOWER_QUEST } from '../config/quests';
 import { herbForecast } from '../logic/herbs';
-import {
-  acceptFireQuest,
-  questGoals,
-  questMarked,
-  questRevealed,
-  questsAfterMove,
-  toggleTracking,
-} from '../logic/quests';
+import { questGoals, questMarked, questRevealed, questsAfterMove, toggleTracking } from '../logic/quests';
 import { BIOME_TILES, POI_TILES, TILESET } from '../config/tiles';
 import {
   hexEquals,
@@ -167,7 +159,6 @@ export class WorldMapScene extends Phaser.Scene {
   /** Light level of each hex, 1 = bright, 0 = dimmed; eased so hexes fade when the player moves */
   private light = new Map<string, number>();
   /** The elder handing over the lantern at the very first start */
-  private introPanel: DialoguePanel | null = null;
   /** Short notice about newly earned deeds, fading out by itself */
   private deedToast: Phaser.GameObjects.Text | null = null;
 
@@ -299,16 +290,12 @@ export class WorldMapScene extends Phaser.Scene {
     this.centerOn(parseHexKey(this.save.world.position));
     // Coming back from a fight next to the tower completes the quest.
     this.commit(this.save);
-    this.introPanel = null;
-    this.showIntro();
 
     this.scale.on('resize', this.onResize, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
       this.holdTween?.remove();
       this.holdTween = null;
-      this.introPanel?.destroy();
-      this.introPanel = null;
       this.menuPanel?.destroy();
       this.menuPanel = null;
       this.menuView = 'closed';
@@ -350,49 +337,11 @@ export class WorldMapScene extends Phaser.Scene {
     chain.lineStyle(Math.max(1, s), 0x4a4038, 1).lineBetween(hx, hy, lx, ly);
   }
 
-  // ---------------------------------------------------------------- first quest
-
-  /** The very first start: the elder hands over the lantern and sends you to the watchfires. */
-  private showIntro(): void {
-    this.introPanel?.destroy();
-    this.introPanel = null;
-    if (this.save.quests.fire !== 'offered') return;
-    const elder = VILLAGERS.elder;
-    const { width: W, height: H } = this.scale;
-    const panel = new DialoguePanel(
-      this,
-      { width: W, height: H, u: this.u, sa: this.sa },
-      {
-        name: elder.name,
-        role: elder.role,
-        color: elder.color,
-        text: FIRE_QUEST.elder.offered,
-        opaque: true,
-        buttons: [
-          { label: 'Take the lantern', icon: 'lantern-0', primary: true, onClick: () => this.acceptFire() },
-        ],
-      },
-    );
-    // The map camera zooms and scrolls; the panel belongs to the HUD camera only.
-    this.cameras.main.ignore([...panel.getObjects()]);
-    this.introPanel = panel;
-  }
-
-  private acceptFire(): void {
-    this.introPanel?.destroy();
-    this.introPanel = null;
-    this.commit({ ...this.save, quests: acceptFireQuest(this.save.quests) });
-    // The map opens from the dark.
-    this.cameras.main.fadeIn(600, 12, 10, 18);
-    this.hudCam.fadeIn(600, 12, 10, 18);
-  }
-
   // ---------------------------------------------------------------- layout
 
   private onResize(): void {
     const pos = parseHexKey(this.save.world.position);
     this.layout();
-    this.showIntro();
     this.centerOn(this.selected ?? pos);
   }
 

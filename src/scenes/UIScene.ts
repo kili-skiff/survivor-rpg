@@ -31,6 +31,7 @@ import { copyExpeditionStats, copyToast } from '../dev/expeditionStatsStore'; //
 import { safeArea, viewportSize, type SafeArea } from '../ui/display';
 import { BuildPanel } from '../panels/BuildPanel';
 import { ChipBoard, type ChipSlot } from '../ui/ChipBoard';
+import { FIRE_QUEST, VILLAGERS } from '../config/quests';
 import { COLORS, css, FONT } from '../ui/theme';
 import type { GameScene, RunEndInfo } from './GameScene';
 import type { ChestReward } from '../logic/chest';
@@ -1947,12 +1948,12 @@ export class UIScene extends Phaser.Scene {
       }).setOrigin(0.5, 0);
       y += t.height + 8 * u;
     }
-    const questEmbers = info.report?.questEmbers ?? 0;
-    if (questEmbers > 0) {
+    // The quest's reward waits at the elder: it is handed over in the village.
+    if (info.report?.questReady) {
       const t = this.text(
         W / 2,
         y - 6 * u,
-        `Quest complete: Light the Watchfires. Reward: ${embersText(questEmbers)}`,
+        `${FIRE_QUEST.name}: goal reached! Return to ${VILLAGERS.elder.name} for your reward.`,
         14,
         {
           fontStyle: 'bold',

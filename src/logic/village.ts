@@ -26,6 +26,30 @@ export function zoneAt<Id extends string>(zones: readonly Zone<Id>[], x: number,
   return zones.find((z) => contains(z, x, y))?.id ?? null;
 }
 
+/** Where a villager stands (their feet), for the station they belong to */
+export interface StationSpot<Id extends string = string> extends Point {
+  id: Id;
+}
+
+/**
+ * The boxes where you use a place: its box from the map, or a box around the villager who stands there,
+ * grown by `reach` on every side, so you can stand beside, above or below it.
+ */
+export function reachZones<Id extends string>(
+  zones: readonly Zone<Id>[],
+  spots: readonly StationSpot<Id>[],
+  reach: number,
+  villagerBox: number,
+): Zone<Id>[] {
+  return zones.map((z) => {
+    const spot = spots.find((s) => s.id === z.id);
+    const base = spot
+      ? { x: spot.x - villagerBox / 2, y: spot.y - villagerBox / 2, w: villagerBox, h: villagerBox }
+      : z;
+    return { id: z.id, x: base.x - reach, y: base.y - reach, w: base.w + reach * 2, h: base.h + reach * 2 };
+  });
+}
+
 export function center(r: Rect): Point {
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 }

@@ -19,7 +19,6 @@ import type { RunOutcome } from './segment';
 import { earnDeeds } from './deeds';
 import { hearthBonus } from './hearth';
 import { completeFireQuest } from './quests';
-import { EMBER_KEY } from '../config/merchant';
 import { computePlayerStats } from './stats';
 import type { World } from './worldgen';
 import {
@@ -39,8 +38,8 @@ export interface FightReport {
   litWatchfire: boolean;
   /** Deeds earned by this fight (e.g. a new ring reached) */
   deeds: DeedDef[];
-  /** Embers from the first watchfire quest, earned by this fight (0 when none) */
-  questEmbers: number;
+  /** This fight reached the goal of the elder's watchfire quest: its reward waits at the elder */
+  questReady: boolean;
   /** Loot kept after a death (half of it), or null when the expedition goes on */
   lootKept: Loot | null;
   lootLost: Loot | null;
@@ -94,7 +93,7 @@ export function finishFight(
         rested: false,
         litWatchfire: false,
         deeds: [],
-        questEmbers: 0,
+        questReady: false,
         lootKept: loot,
         lootLost: {},
       },
@@ -114,7 +113,7 @@ export function finishFight(
         rested: false,
         litWatchfire: false,
         deeds: [],
-        questEmbers: 0,
+        questReady: false,
         lootKept: kept,
         lootLost: lost,
       },
@@ -130,16 +129,10 @@ export function finishFight(
   const rested = fireHere && isLit(progress, key);
   // Reaching a new ring or lighting a watchfire can earn deeds; they are saved with this fight.
   const { save: earnedSave, earned } = earnDeeds({ ...save, world: progress }, world);
-  // The first watchfire you light completes the elder's quest and pays embers straight into the stash.
-  const fire = completeFireQuest(earnedSave.quests, litWatchfire);
-  const next: SaveData =
-    fire.embers > 0
-      ? {
-          ...earnedSave,
-          quests: fire.quests,
-          stash: addLoot(earnedSave.stash, { [EMBER_KEY]: fire.embers }),
-        }
-      : earnedSave;
+  // The first watchfire you light reaches the elder's quest goal; the reward is handed in at the elder.
+  const quests = completeFireQuest(earnedSave.quests, litWatchfire);
+  const questReady = quests !== earnedSave.quests;
+  const next: SaveData = questReady ? { ...earnedSave, quests } : earnedSave;
   // Watchfires heal fully, including health from the Hearth.
   const maxHp = computePlayerStats(build.loadout, hearthBonus(next.hearth)).maxHp;
   const nextBuild = rested ? { ...build, hp: maxHp } : build;
@@ -170,7 +163,7 @@ export function finishFight(
       rested,
       litWatchfire,
       deeds: earned,
-      questEmbers: fire.embers,
+      questReady,
       lootKept: null,
       lootLost: null,
     },

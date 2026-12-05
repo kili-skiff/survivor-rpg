@@ -21,11 +21,13 @@ import {
   steer,
   WalkGrid,
   zoneAt,
+  reachZones,
+  type StationSpot,
   type Point,
   type Rect,
   type Zone,
 } from '../logic/village';
-import type { Arrival } from '../panels/villagePanels';
+import { newsMark, type Arrival, type News } from '../panels/villagePanels';
 import { LanternSystem } from '../systems/LanternSystem';
 import { PlayerController } from '../systems/PlayerController';
 import { rebirthFrame } from '../logic/rebirth';
@@ -123,6 +125,8 @@ export class VillageScene extends Phaser.Scene {
   private player!: PlayerController;
   private lantern!: LanternSystem;
   private zones: Zone<StationId>[] = [];
+  /** Where walking to a station ends, when not its middle (in front of the villager who stands there) */
+  private walkGoals = new Map<StationId, Point>();
   private gate: Rect = { x: 0, y: 0, w: 0, h: 0 };
   private grid!: WalkGrid;
   private path: Point[] | null = null;
@@ -416,6 +420,7 @@ export class VillageScene extends Phaser.Scene {
 
   /** Ground, fences, props, colliders and zones from the map. Returns everything that blocks the way. */
   private buildMap(): Rect[] {
+    const villagerSpots: StationSpot<StationId>[] = [];
     const map = this.make.tilemap({ key: VILLAGE_ASSETS.map.key });
     this.mapW = map.widthInPixels;
     this.mapH = map.heightInPixels;
@@ -513,10 +518,17 @@ export class VillageScene extends Phaser.Scene {
           facing === 'up' || facing === 'left' || facing === 'right' ? facing : 'down',
         );
         // They are in the way like anything else: a small box at their feet.
-        if (v) block({ x: v.x - 9, y: v.y - 8, w: 18, h: 10 });
+        if (v) {
+          block({ x: v.x - 9, y: v.y - 8, w: 18, h: 10 });
+          const station = STATIONS.find((s) => s.villager === o.name!.slice('villager-'.length));
+          if (station) villagerSpots.push({ id: station.id, x: v.x, y: v.y });
+        }
       }
     }
     this.blockers = blockers;
+    // You use a place from all around it, and talk to a villager wherever they stand.
+    this.zones = reachZones(this.zones, villagerSpots, VILLAGE.stationReach, VILLAGE.villagerBox);
+    this.walkGoals = new Map(villagerSpots.map((s) => [s.id, { x: s.x, y: s.y + VILLAGE.villagerFront }]));
     return walls;
   }
 
@@ -600,9 +612,12 @@ export class VillageScene extends Phaser.Scene {
     return s ? { x: s.x, y: s.y } : null;
   }
 
-  /** Shows or hides the "!" on a place's sign. */
-  setNews(id: StationId, on: boolean): void {
-    this.signs.find((s) => s.id === id)?.badge.setVisible(on);
+  /** Shows a "!" (a quest) or "?" (a reward) on a place's sign, or hides it. */
+  setNews(id: StationId, news: News): void {
+    const badge = this.signs.find((s) => s.id === id)?.badge;
+    if (!badge) return;
+    badge.setVisible(news !== null);
+    if (news && badge.text !== newsMark(news)) badge.setText(newsMark(news));
   }
 
   private updateSigns(time: number, feet: Point): void {
@@ -781,7 +796,10 @@ export class VillageScene extends Phaser.Scene {
       this.events.emit('arrived', target);
       return;
     }
-    const goal = target === 'gate' ? { x: zone.x + zone.w / 2, y: zone.y + zone.h - 2 } : center(zone);
+    const goal =
+      target === 'gate'
+        ? { x: zone.x + zone.w / 2, y: zone.y + zone.h - 2 }
+        : (this.walkGoals.get(target) ?? center(zone));
     const path = findPath(this.grid, this.feet(), goal);
     if (!path) return;
     this.path = path;
@@ -808,8 +826,12 @@ export class VillageScene extends Phaser.Scene {
     this.leave(() => this.scene.start('VillageMenu', {}));
   }
 
-  /** Off through the gate to the world map. */
+  /** Off through the gate to the world map; shut until the elder has handed over the lantern. */
   setOut(): void {
+    if (loadSave(safeStorage()).quests.fire === 'offered') {
+      this.events.emit('gatelocked');
+      return;
+    }
     this.leave(() => this.scene.start('WorldMap'));
   }
 
