@@ -1050,6 +1050,8 @@ export class UIScene extends Phaser.Scene {
       .zone(W / 2, H / 2, W, H)
       .setDepth(50.5)
       .setInteractive();
+    // It lies over the whole screen, also once the reels have stopped: a tap on it closes an open tip.
+    skip.on('pointerdown', () => chipBoard.hideTip());
     skip.on('pointerup', () => {
       if (this.chestRevealed >= n) return;
       for (let i = this.chestRevealed; i < n; i++) reveal(i);
