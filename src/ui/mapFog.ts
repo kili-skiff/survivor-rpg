@@ -141,6 +141,8 @@ export class MapFog {
   private drawOutside(hexSize: number, radius: number): void {
     const g = this.outside;
     g.clear();
+    // The season's map has no edge; only smaller test maps have an outside.
+    if (!Number.isFinite(radius)) return;
     g.fillStyle(COLORS.bg, MAP_FOG.unexploredCover);
     // Corner hexes sit 'sqrt(3) * radius' from the village; the straight edges are 1.5 * radius away.
     const apothem = 1.5 * radius * hexSize + MAP_FOG.edgeHexes * hexSize;

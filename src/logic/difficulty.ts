@@ -11,18 +11,18 @@ export interface RingModifiers {
   spawnRate: number;
 }
 
-/** The ring's row of RINGS.table; beyond the last ring the last step repeats. */
+/** The ring's row of RINGS.table; beyond the last ring it goes on by `RINGS.beyond` per ring. */
 export function ringModifiers(ring: number): RingModifiers {
   const table = RINGS.table;
   const i = Math.max(0, Math.floor(ring) - 1);
   if (i < table.length) return { ...table[i] };
   const last = table[table.length - 1];
-  const prev = table[table.length - 2];
   const extra = i - (table.length - 1);
+  const step = RINGS.beyond;
   return {
-    hp: last.hp + (last.hp - prev.hp) * extra,
-    damage: last.damage + (last.damage - prev.damage) * extra,
-    spawnRate: last.spawnRate + (last.spawnRate - prev.spawnRate) * extra,
+    hp: last.hp + step.hp * extra,
+    damage: last.damage + step.damage * extra,
+    spawnRate: Math.min(step.spawnRateMax, last.spawnRate + step.spawnRate * extra),
   };
 }
 

@@ -59,17 +59,18 @@ The sections below already describe the target; this list is the to-do for the c
   village, and can start expeditions from them (built: camps are gone; one watchfire on the road to
   the tower, then about one per 25 hexes, spread evenly over the land). A watchfire reveals the land around it
   on the map, but hexes stay dark in a fight: watchfires give orientation, not protection.
-- **An endless map** (being built in three steps). Step 1, built: the map is made lazily, every hex
-  (biome, herbs, point of interest) is computed on demand from the seed and its coordinates (hash noise, not
-  a sequential RNG): biome regions around jittered grid sites that grow with the distance, watchfires one per
-  5×5 block, dungeons and merchants by chance with spacing, the old tower in a fixed ring
-  (`WORLD.towerRing`) with land going on behind it. For now the map still ends at `WORLD.radius`. Step 2, built:
-  the map only draws the hexes on screen (made and dropped as the camera moves), the fog follows the camera
-  and firelight is made for fires nearby. Step 3: remove the edge, a difficulty
-  formula past the ring table that keeps growing, richer rewards further out, "the deep dark" behind the
-  tower. Space is kept for "?" event hexes, bosses and special places. Keep code free of "the outermost
-  ring" and of loops over every hex of the world; ask for the hex at (q, r) (`world.hexes.get`,
-  `hexesNear`).
+- **An endless map** (built in three steps). The map is made lazily, every hex (biome, herbs, point of
+  interest) is computed on demand from the seed and its coordinates (hash noise, not a sequential RNG): biome
+  regions around jittered grid sites that grow with the distance, watchfires one per 5×5 block, dungeons and
+  merchants by chance with spacing, the old tower in a fixed ring (`WORLD.towerRing`). The map only draws the
+  hexes on screen, the fog follows the camera, and the camera roams a few rings beyond the land you have seen.
+  There is no edge: past the ring table the difficulty goes on as a formula (`RINGS.beyond`: health and damage
+  keep rising, the crowd stops growing at a cap; hunts and the search for a fire are capped too).
+- **The deep dark:** the land beyond the old tower (`DEEP_DARK`, from the ring after the tower's). Darker and
+  colder on the map, ever harder, but richer: twice the chance of rare herbs and more embers per drop; deeds
+  for stepping into it and for rings 16 and 24. A place for "how far can I get". Space is kept for "?" event
+  hexes, bosses and special places out there. Keep code free of "the outermost ring" and of loops over every
+  hex of the world; ask for the hex at (q, r) (`world.hexes.get`, `hexesNear`).
 - **A large map:** one map per season (from a seed), about 8–10 rings (217–331 hexes). Lit watchfires
   stay lit for the whole season, so a season feels like a campaign over weeks. To keep a big map from
   feeling empty or like a chore:

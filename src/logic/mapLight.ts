@@ -1,4 +1,4 @@
-import { hexKey, hexNeighbors, ORIGIN, parseHexKey } from './hex';
+import { hexesAround, hexKey, hexNeighbors, hexDistance, ORIGIN, parseHexKey, type Hex } from './hex';
 import { travelKind, type WorldProgress } from './worldProgress';
 import type { World } from './worldgen';
 
@@ -27,4 +27,19 @@ export function brightHexes(world: World, progress: WorldProgress): Set<string> 
     if (travelKind(world, progress, parseHexKey(key)) === 'teleport') bright.add(key);
   }
   return bright;
+}
+
+/**
+ * How strongly an unexplored watchfire glows through the dark on the map, 0 to 1: full right next to the land
+ * you have seen (`seen`), fainter further out, nothing beyond `range` hexes from it. So a few fires always
+ * beckon just past what you know, and the endless dark beyond stays dark.
+ */
+export function distantGlow(fire: Hex, seen: (key: string) => boolean, range: number): number {
+  for (const h of hexesAround(fire, range)) {
+    if (!seen(hexKey(h))) continue;
+    // hexesAround goes nearest first, so the first seen hex is the closest one.
+    const d = Math.max(1, hexDistance(h, fire));
+    return Math.max(0, 1 - (d - 1) / range);
+  }
+  return 0;
 }

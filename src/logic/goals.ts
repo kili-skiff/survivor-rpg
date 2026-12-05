@@ -29,7 +29,10 @@ export type FireLit = boolean;
 
 /** Enemies to kill in a hunt in this ring. */
 export function huntKills(ring: number): number {
-  return GOALS.hunt.killsBase + GOALS.hunt.killsPerRing * Math.max(0, ring - 1);
+  return Math.min(
+    GOALS.hunt.killsMax,
+    GOALS.hunt.killsBase + GOALS.hunt.killsPerRing * Math.max(0, ring - 1),
+  );
 }
 
 /** Picks a goal kind by the weights in `GOALS`; `roll` is in [0, 1). */
@@ -144,7 +147,10 @@ export function advanceLighting(
  * up to `searchJitter` of it.
  */
 export function searchTime(ring: number, roll: number, params = GOALS.light): number {
-  const base = params.searchBaseSec + params.searchPerRingSec * Math.max(0, ring - 1);
+  const base = Math.min(
+    params.searchMaxSec,
+    params.searchBaseSec + params.searchPerRingSec * Math.max(0, ring - 1),
+  );
   return base * (1 + (roll * 2 - 1) * params.searchJitter);
 }
 

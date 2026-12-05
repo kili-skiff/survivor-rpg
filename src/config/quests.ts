@@ -58,7 +58,7 @@ export const TOWER_QUEST = {
       'from the dark. Its light went out long ago. Find it, and tell me what you see.\n\n' +
       'I will mark it on your map.',
     active:
-      'The tower stands at the very edge of the land; it is marked on your map. The way is long: rest at the ' +
+      'The tower stands far out, where the deep dark begins; it is marked on your map. The way is long: rest at the ' +
       'watchfires you light, they will carry you home and out again.',
     done:
       'You stood before the tower, and its gate is sealed? Then the old magic still sleeps inside.\n\n' +

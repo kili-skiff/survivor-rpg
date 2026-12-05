@@ -3,7 +3,8 @@ import { LANTERN } from '../config/balance';
 import { FOOTSTEPS } from '../config/footsteps';
 import { LANTERN_LOOKS, lanternLook, type LanternLook } from '../config/merchant';
 import { MAP_FOG } from '../config/mapFog';
-import { BIOMES, POIS } from '../config/world';
+import { BIOMES, DEEP_DARK, POIS, WORLD } from '../config/world';
+import { isDeepDark } from '../logic/deepDark';
 import { CHARACTER_SPRITES, SHEET } from '../config/sprites';
 import { TOWER_QUEST } from '../config/quests';
 import { herbForecast } from '../logic/herbs';
@@ -21,7 +22,7 @@ import {
   type Hex,
 } from '../logic/hex';
 import { footstepsOf, type Footstep } from '../logic/footsteps';
-import { brightHexes } from '../logic/mapLight';
+import { brightHexes, distantGlow } from '../logic/mapLight';
 import { hash32 } from '../logic/rng';
 import { loadSave, safeStorage, writeSave, type SaveData } from '../logic/save';
 import { lootCount, lootGained } from '../logic/expedition';
@@ -48,7 +49,7 @@ import { goalLabel } from '../logic/goals';
 import { REWARDS } from '../config/rewards';
 import { rewardLabel } from '../logic/rewards';
 import { allHexes, seasonWorld, segmentForHex, type World, type WorldHex } from '../logic/worldgen';
-import { jumpTo, toggleAllWatchfires } from '../dev/devLogic'; // DEV:
+import { DEV_FIRES_RADIUS, jumpTo, toggleAllWatchfires } from '../dev/devLogic'; // DEV:
 import { cyclePathDev, loadPathDev } from '../dev/devPath'; // DEV:
 import { sidewaysLimit } from '../logic/pathRule';
 import { devButtonStyle, isDevMode } from '../dev/devMode'; // DEV:
@@ -70,6 +71,8 @@ const HOLD_TO_CONFIRM_MS = 1000;
 /** Tiles are layered back to front (trees overlap the hexes behind them), all within this band of depths */
 const TILE_DEPTH = 0.1;
 const TILE_DEPTH_SPREAD = 0.09;
+/** The camera roams this many rings beyond the furthest hex you have seen (the map has no edge) */
+const CAMERA_SPARE_RINGS = 4;
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
 /** Ring and pin colour for quest goals on the map */
@@ -97,6 +100,8 @@ interface DragState {
  * The season's hex world. Shows explored land, lets the player pan around and
  * pick a neighbouring hex to fight in (or walk back into the village).
  */
+/** "Ring 5", or "Ring 12 · Deep dark" beyond the tower */
+const ringLabel = (ring: number) => (isDeepDark(ring) ? `Ring ${ring} · Deep dark` : `Ring ${ring}`);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** What the map draws for one hex near the screen; made when it comes into view, dropped when it leaves. */
@@ -143,6 +148,12 @@ export class WorldMapScene extends Phaser.Scene {
    * without an edge; they are made and dropped as the camera moves.
    */
   private views = new Map<string, HexView>();
+  /** How strongly unexplored watchfires glow, by hex key, for the seen hexes they were worked out for */
+  private glows = new Map<string, number>();
+  private glowsFor: object | null = null;
+  /** How far (rings from the village) the camera may roam, worked out for this progress */
+  private reachRings = 0;
+  private reachFor: WorldProgress | null = null;
   /** The screen area (rounded to hexes) the views were last made for */
   private viewFor = '';
   /** What the unexplored hexes were last drawn for (see drawMap) */
@@ -200,6 +211,9 @@ export class WorldMapScene extends Phaser.Scene {
     this.hasTiles = this.textures.exists(TILESET.key);
     this.views = new Map();
     this.viewFor = '';
+    this.reachFor = null;
+    this.glows = new Map();
+    this.glowsFor = null;
     this.mapDrawnFor = null;
     this.seen = null;
     this.hud = [];
@@ -274,6 +288,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   override update(_t: number, deltaMs: number): void {
     this.time0 += deltaMs / 1000;
+    this.keepCameraNearLand();
     this.refreshView();
     this.drawMap(deltaMs / 1000);
     // DEV: "fog off" also clears the drifting clouds, so the tiles can be checked unobscured.
@@ -360,6 +375,27 @@ export class WorldMapScene extends Phaser.Scene {
     this.buildHud();
     // An open menu is drawn again to fit the new size.
     if (this.menuView !== 'closed') this.showMenu(this.menuView);
+  }
+
+  /**
+   * The map has no edge, so the camera is kept near the land you know: its centre stays within a few rings of
+   * the furthest hex you have seen (or the furthest quest goal).
+   */
+  private keepCameraNearLand(): void {
+    const progress = this.save.world;
+    if (this.reachFor !== progress) {
+      this.reachFor = progress;
+      let far: number = WORLD.towerRing;
+      for (const key of progress.discovered) far = Math.max(far, hexDistance(parseHexKey(key), ORIGIN));
+      this.reachRings = far + CAMERA_SPARE_RINGS;
+    }
+    const cam = this.cameras.main;
+    const cx = cam.scrollX + cam.width / 2;
+    const cy = cam.scrollY + cam.height / 2;
+    const max = this.reachRings * this.hexSize * Math.sqrt(3);
+    const d = Math.hypot(cx, cy);
+    if (d <= max) return;
+    cam.setScroll(cx * (max / d) - cam.width / 2, cy * (max / d) - cam.height / 2);
   }
 
   /** The part of the map on screen, in map coordinates. */
@@ -553,7 +589,11 @@ export class WorldMapScene extends Phaser.Scene {
       if (!image) continue;
       const discovered = this.isVisible(hex.key);
       image.setVisible(discovered);
-      if (discovered) image.setTint(mixColor(MAP_FOG.dim.tint, 0xffffff, this.lightOf(hex.key)));
+      if (discovered) {
+        // The deep dark beyond the tower stays darker and colder, even when lit.
+        const full = isDeepDark(hex.ring) ? DEEP_DARK.mapTint : 0xffffff;
+        image.setTint(mixColor(MAP_FOG.dim.tint, full, this.lightOf(hex.key)));
+      }
     }
 
     this.drawFootprints(progress);
@@ -712,6 +752,21 @@ export class WorldMapScene extends Phaser.Scene {
     }
   }
 
+  /** How strongly an unexplored watchfire glows (`distantGlow`), worked out once per change of what you have seen. */
+  private distantGlowOf(h: WorldHex): number {
+    const seen = this.seenNow();
+    if (this.glowsFor !== seen) {
+      this.glowsFor = seen;
+      this.glows.clear();
+    }
+    let glow = this.glows.get(h.key);
+    if (glow === undefined) {
+      glow = distantGlow(h.hex, (key) => seen.keys.has(key), WORLD.watchfireGlowRange);
+      this.glows.set(h.key, glow);
+    }
+    return glow;
+  }
+
   private lightOf(key: string): number {
     return this.light.get(key) ?? 1;
   }
@@ -735,9 +790,9 @@ export class WorldMapScene extends Phaser.Scene {
         this.drawBrazier(g, p.x, p.y, s, flicker, 1);
       } else if (this.isVisible(h.key)) {
         this.drawBrazier(g, p.x, p.y, s, flicker, 0.35);
-      } else {
-        // Seen from afar: only a glow in the dark.
-        const glow = 0.5 + Math.sin(t * 2 + h.hex.q * 3) * 0.2;
+      } else if (this.distantGlowOf(h) > 0) {
+        // Seen from afar: only a glow in the dark, fainter further beyond the land you know.
+        const glow = (0.5 + Math.sin(t * 2 + h.hex.q * 3) * 0.2) * this.distantGlowOf(h);
         for (let i = 0; i < 4; i++)
           g.fillStyle(0xf97316, 0.07 * glow).fillCircle(p.x, p.y, s * (0.9 - i * 0.18));
         g.fillStyle(0xfdba74, 0.8 * glow).fillCircle(p.x, p.y, s * 0.08);
@@ -1012,7 +1067,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   // DEV: lights every watchfire (they become waypoints), or puts them all out again.
   private devFiresButton(x: number, y: number): void {
-    const fires = [...allHexes(this.world)].filter((h) => h.poi === 'watchfire');
+    const fires = allHexes(this.world, DEV_FIRES_RADIUS).filter((h) => h.poi === 'watchfire');
     const allLit = fires.every((h) => isLit(this.save.world, h.key));
     const label = allLit ? 'DEV  fires out' : 'DEV  light fires';
     const t = this.text(x, y, label, 12, devButtonStyle(this.u, allLit)).setOrigin(1, 0);
@@ -1113,7 +1168,7 @@ export class WorldMapScene extends Phaser.Scene {
     const key = hexKey(this.selected);
     const h = this.world.hexes.get(key);
     if (!h || !this.isVisible(key)) {
-      if (h?.poi === 'watchfire') {
+      if (h?.poi === 'watchfire' && this.distantGlowOf(h) > 0) {
         return {
           title: 'A distant glow',
           detail: 'Something burns out there in the dark. Travel closer to find out what it is.',
@@ -1143,8 +1198,8 @@ export class WorldMapScene extends Phaser.Scene {
           stage === 'done'
             ? TOWER_QUEST.towerSealed
             : stage === 'active'
-              ? `Ring ${h.ring} · Quest goal. ${TOWER_QUEST.towerFar}`
-              : `Ring ${h.ring} · An old tower at the edge of the land.`,
+              ? `${ringLabel(h.ring)} · Quest goal. ${TOWER_QUEST.towerFar}`
+              : `${ringLabel(h.ring)} · An old tower. Beyond it lies the deep dark.`,
       };
     }
     if (h.poi === 'village') {
@@ -1167,7 +1222,7 @@ export class WorldMapScene extends Phaser.Scene {
     if (kind === 'teleport') {
       return {
         title: `${BIOMES[h.biome].name} · Watchfire`,
-        detail: `Waypoint · Ring ${h.ring}. Travel here to start a new expedition from this watchfire.`,
+        detail: `Waypoint · ${ringLabel(h.ring)}. Travel here to start a new expedition from this watchfire.`,
         herbs,
         action: { label: 'Travel here', run: () => this.teleport(h.hex) },
       };
@@ -1214,7 +1269,7 @@ export class WorldMapScene extends Phaser.Scene {
       goalIcon: GOALS.icons[seg.goal.kind],
       rewardIcon: seg.reward ? REWARDS.icons[seg.reward] : undefined,
       detail:
-        `Ring ${h.ring} · ${goalLabel(seg.goal)}${seg.reward ? ` · ${rewardLabel(seg.reward)}` : ''}${isCleared(progress, key) ? ' · cleared before' : ''}\n${status}`.trim(),
+        `${ringLabel(h.ring)} · ${goalLabel(seg.goal)}${seg.reward ? ` · ${rewardLabel(seg.reward)}` : ''}${isCleared(progress, key) ? ' · cleared before' : ''}\n${status}`.trim(),
       herbs,
       action:
         kind === 'fight' ? { label: 'Enter area', run: () => this.fight(h.hex) } : here ? goHome : undefined,

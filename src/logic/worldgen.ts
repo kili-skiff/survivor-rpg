@@ -36,7 +36,7 @@ export interface HexLookup {
 
 export interface World {
   seed: number;
-  /** How far the map goes for now (rings); hexes further out are `undefined` */
+  /** How far the map goes (rings): `Infinity` for the season's map, which has no edge; smaller in tests */
   radius: number;
   hexes: HexLookup;
   /** Hex key of the old tower, in `WORLD.towerRing` */
@@ -79,11 +79,7 @@ interface Site {
  * first time it is asked for, so the land has no edge (for now `radius` still bounds it). Only player
  * progress is saved, never the map.
  */
-export function generateWorld(
-  seedText: string,
-  generatorVersion: number,
-  radius: number = WORLD.radius,
-): World {
+export function generateWorld(seedText: string, generatorVersion: number, radius: number = Infinity): World {
   const gen = new Generator(seedFromString(`${seedText}:v${generatorVersion}`), radius);
   return {
     seed: gen.seed,
@@ -94,16 +90,19 @@ export function generateWorld(
   };
 }
 
-/** Every hex of the world as far as it goes for now, ring by ring (for drawing the whole map). */
-export function allHexes(world: World): readonly WorldHex[] {
-  let list = allHexesCache.get(world);
-  if (!list) {
-    list = hexesInRadius(world.radius).map((h) => world.hexes.get(hexKey(h))!);
-    allHexesCache.set(world, list);
-  }
+/**
+ * Every hex of a world with an edge, ring by ring (for tests and dev tools). The season's map has none: ask
+ * for the hexes you need there (`world.hexes.get`, `hexesNear`), or pass how far to go.
+ */
+export function allHexes(world: World, radius = world.radius): readonly WorldHex[] {
+  if (!Number.isFinite(radius)) throw new Error('allHexes needs a radius on a map without an edge');
+  const cached = allHexesCache.get(world);
+  if (cached?.radius === radius) return cached.list;
+  const list = hexesInRadius(Math.min(radius, world.radius)).map((h) => world.hexes.get(hexKey(h))!);
+  allHexesCache.set(world, { radius, list });
   return list;
 }
-const allHexesCache = new WeakMap<World, WorldHex[]>();
+const allHexesCache = new WeakMap<World, { radius: number; list: WorldHex[] }>();
 
 /** The hexes of the world within `distance` of `center`, nearest first (those beyond its edge left out). */
 export function hexesNear(world: World, center: Hex, distance: number): WorldHex[] {

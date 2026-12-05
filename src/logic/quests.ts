@@ -49,7 +49,8 @@ export function acceptFireGifts(save: SaveData): SaveData {
 /** The unlit watchfire closest to the village: the first one the elder points out. */
 export function nearestWatchfire(world: World, progress: WorldProgress): string | null {
   // Ring by ring outwards; the first ring with an unlit fire decides (by key, so it is always the same one).
-  for (let ring = 1; ring <= world.radius; ring++) {
+  // Watchfires stand about every five hexes, so one turns up long before this.
+  for (let ring = 1; ring <= Math.min(world.radius, 64); ring++) {
     const fires = hexRing(ring)
       .map((h) => world.hexes.get(hexKey(h)))
       .filter((h) => h !== undefined && h.poi === 'watchfire' && !progress.litWatchfires.includes(h.key))

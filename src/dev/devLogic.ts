@@ -259,12 +259,15 @@ export function devSwapMainWeapon(loadout: Loadout): Loadout {
   return { ...loadout, weapons, weaponSteps, modifiers };
 }
 
+/** How far out the dev switch lights watchfires (the map has no edge) */
+export const DEV_FIRES_RADIUS = 16;
+
 /**
- * Lights every watchfire on the map (each reveals the land around it), or puts them all out when every one
- * already burns. The map then earns the watchfire deeds as usual (with their embers).
+ * Lights every watchfire within `DEV_FIRES_RADIUS` (each reveals the land around it), or puts them all out
+ * when every one already burns. The map then earns the watchfire deeds as usual (with their embers).
  */
 export function toggleAllWatchfires(world: World, save: SaveData): SaveData {
-  const fires = allHexes(world)
+  const fires = allHexes(world, DEV_FIRES_RADIUS)
     .filter((h) => h.poi === 'watchfire')
     .map((h) => h.key);
   if (fires.every((k) => isLit(save.world, k)))

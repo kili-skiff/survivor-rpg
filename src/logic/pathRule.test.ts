@@ -16,7 +16,7 @@ import { createStartLoadout } from './stats';
 import { blockedBecause, isDeadEnd, lightWatchfire, travelKind, walkTo } from './worldProgress';
 import { allHexes, generateWorld } from './worldgen';
 
-const world = generateWorld('path-rule-test', 1);
+const world = generateWorld('path-rule-test', 1, 8);
 const build = { level: 3, xp: 0, hp: 40, loadout: createStartLoadout('bolt') };
 
 afterEach(() => overrideSidewaysLimit(null));
