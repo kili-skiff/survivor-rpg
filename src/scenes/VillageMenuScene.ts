@@ -16,6 +16,9 @@ import { embersOf, embersText } from '../logic/merchant';
 import {
   describeArrival,
   hasNews,
+  newsLine,
+  newsMark,
+  newsOf,
   openVillagePanel,
   type VillagePanel,
   type VillagePanelId,
@@ -199,9 +202,8 @@ export class VillageMenuScene extends Phaser.Scene {
 
     const arrival = this.data0.arrival;
     if (arrival) {
-      const news =
-        this.save.quests.tower === 'offered' ? ` ${VILLAGERS.elder.name} wants to speak with you.` : '';
-      const t = this.text(left, y, describeArrival(arrival) + news, 14, {
+      const line = newsLine(this.save, 'elder');
+      const t = this.text(left, y, describeArrival(arrival) + (line ? ` ${line}` : ''), 14, {
         color: arrival.reason === 'fallen' ? '#fde68a' : '#bbf7d0',
         wordWrap: { width: right - left },
       });
@@ -235,6 +237,7 @@ export class VillageMenuScene extends Phaser.Scene {
       this.panel = openVillagePanel(this, { width: W, height: H, u, sa: this.sa }, this.openPanel, {
         save: this.save,
         commit: (save) => this.commit(save),
+        setOut: () => this.setOut(),
         celebrate: (card) => this.showReward(card),
         close: () => this.showPanel(null),
       });
@@ -434,7 +437,7 @@ export class VillageMenuScene extends Phaser.Scene {
       }).setOrigin(0, 0.5);
       if (news) {
         g.fillStyle(COLORS.accent, 1).fillCircle(vx + vw - 16 * u, y + villagersH / 2, 10 * u);
-        this.text(vx + vw - 16 * u, y + villagersH / 2, '!', 14, {
+        this.text(vx + vw - 16 * u, y + villagersH / 2, newsMark(newsOf(this.save, id)), 14, {
           fontStyle: 'bold',
           color: '#1c1917',
         }).setOrigin(0.5);
@@ -568,7 +571,12 @@ export class VillageMenuScene extends Phaser.Scene {
     zone.on('pointerup', onClick);
   }
 
+  /** Off to the map; before the elder's first talk the way leads to him instead. */
   private setOut(): void {
+    if (this.save.quests.fire === 'offered') {
+      this.showPanel('elder');
+      return;
+    }
     this.scene.start('WorldMap');
   }
 

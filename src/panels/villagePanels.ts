@@ -10,7 +10,7 @@ import { lootCount, type Loot } from '../logic/expedition';
 import { buyRank } from '../logic/hearth';
 import { buyFeather, buyLantern, buyRecipe, embersText, sellHerb } from '../logic/merchant';
 import { brew } from '../logic/potions';
-import { acceptTowerQuest, claimFireReward } from '../logic/quests';
+import { acceptFireGifts, acceptTowerQuest, claimFireReward } from '../logic/quests';
 import type { SaveData } from '../logic/save';
 import { ArmoryPanel } from './ArmoryPanel';
 import { CauldronPanel, type PanelFrame } from './CauldronPanel';
@@ -34,6 +34,8 @@ export interface VillagePanelHost {
   /** Saves a changed save and redraws */
   commit(save: SaveData): void;
   close(): void;
+  /** Off to the world map (after the elder's first gifts) */
+  setOut(): void;
   /** Shows a reward card on top of everything, e.g. for a quest handed in */
   celebrate(card: RewardCardContent): void;
 }
@@ -70,9 +72,32 @@ export function describeArrival(a: Arrival): string {
   return lootCount(a.kept) > 0 ? `Home safe. You brought back ${list(a.kept)}.` : 'Home safe.';
 }
 
-/** A villager has something new to say: a quest to give, or a reward waiting. */
+/** What a villager has for you: a quest to give ("!"), a reward to hand over ("?"), or nothing. */
+export type News = 'quest' | 'reward' | null;
+
+export function newsOf(save: SaveData, id: VillagerId): News {
+  if (id !== 'elder') return null;
+  const q = save.quests;
+  if (q.fire === 'ready') return 'reward';
+  return q.fire === 'offered' || q.tower === 'offered' ? 'quest' : null;
+}
+
+/** A villager has something new to say. */
 export function hasNews(save: SaveData, id: VillagerId): boolean {
-  return id === 'elder' && (save.quests.tower === 'offered' || save.quests.fire === 'ready');
+  return newsOf(save, id) !== null;
+}
+
+/** The mark over a villager with news: "!" for a quest, "?" for a reward to collect. */
+export function newsMark(news: News): string {
+  return news === 'reward' ? '?' : '!';
+}
+
+/** The line in the village that sends you to the villager, or '' when there is no news. */
+export function newsLine(save: SaveData, id: VillagerId): string {
+  const news = newsOf(save, id);
+  if (!news) return '';
+  const name = VILLAGERS[id].name;
+  return news === 'reward' ? `${name} has a reward for you.` : `${name} wants to speak with you.`;
 }
 
 /** What the watchfire quest pays, as shown in the elder's dialogue and on the reward card */
@@ -88,6 +113,30 @@ function dialogue(host: VillagePanelHost, id: VillagerId): DialoguePanelOptions 
   const q = host.save.quests;
   const close = { label: 'Close', onClick: () => host.close() };
   const base = { name: v.name, role: v.role, color: v.color };
+  // The very first talk: the lantern and a feather, then out to the map.
+  if (q.fire === 'offered') {
+    return {
+      ...base,
+      text: FIRE_QUEST.elder.offered,
+      rewards: {
+        title: 'You receive',
+        items: [
+          { icon: 'lantern-0', label: 'Lantern' },
+          { icon: 'icon-feather', label: 'Phoenix Feather' },
+        ],
+      },
+      buttons: [
+        {
+          label: 'Take the gifts',
+          primary: true,
+          onClick: () => {
+            host.commit(acceptFireGifts(host.save));
+            host.setOut();
+          },
+        },
+      ],
+    };
+  }
   // A quest goal reached: the reward is handed over first.
   if (q.fire === 'ready') {
     return {
@@ -124,7 +173,7 @@ function dialogue(host: VillagePanelHost, id: VillagerId): DialoguePanelOptions 
     };
   }
   // Before the tower quest comes up, the elder talks about the watchfires.
-  if (q.tower === 'none' && q.fire !== 'offered') {
+  if (q.tower === 'none') {
     return { ...base, text: FIRE_QUEST.elder[q.fire === 'done' ? 'done' : 'active'], buttons: [close] };
   }
   // The tower quest has no reward to hand in, so it is never `ready`.

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { contains, findPath, steer, WalkGrid, zoneAt, type Point, type Rect } from './village';
+import {
+  contains,
+  findPath,
+  steer,
+  WalkGrid,
+  zoneAt,
+  type Point,
+  type Rect,
+  reachZones,
+  type Zone,
+} from './village';
 
 /** Walks the way points and checks that no straight stretch crosses a wall. */
 function crossesWall(from: Point, path: Point[], walls: Rect[]): boolean {
@@ -87,5 +97,26 @@ describe('steer', () => {
 
   it('stands still on the target', () => {
     expect(steer({ x: 1, y: 1 }, { x: 1, y: 1 })).toEqual({ x: 0, y: 0, dist: 0 });
+  });
+});
+
+describe('reachZones', () => {
+  const zones: Zone<'elder' | 'well'>[] = [
+    { id: 'elder', x: 0, y: 0, w: 70, h: 38 },
+    { id: 'well', x: 200, y: 200, w: 40, h: 20 },
+  ];
+
+  it('grows a place on every side, so you can stand beside or above it', () => {
+    const well = reachZones(zones, [], 16, 40)[1];
+    expect(well).toEqual({ id: 'well', x: 184, y: 184, w: 72, h: 52 });
+    expect(zoneAt([well], 220, 186)).toBe('well'); // just above
+    expect(zoneAt([well], 250, 210)).toBe('well'); // beside
+  });
+
+  it('puts a villager station around the villager, not at the box from the map', () => {
+    const elder = reachZones(zones, [{ id: 'elder', x: 300, y: 100 }], 16, 40)[0];
+    expect(zoneAt([elder], 300, 70)).toBe('elder'); // above them
+    expect(zoneAt([elder], 330, 100)).toBe('elder'); // beside them
+    expect(zoneAt([elder], 35, 19)).toBeNull(); // the old box by the door
   });
 });

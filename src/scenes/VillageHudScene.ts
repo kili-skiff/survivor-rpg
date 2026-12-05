@@ -10,6 +10,9 @@ import { readStick } from '../logic/stick';
 import {
   describeArrival,
   hasNews,
+  newsLine,
+  newsMark,
+  newsOf,
   openVillagePanel,
   type Arrival,
   type VillagePanel,
@@ -18,6 +21,9 @@ import { RewardCard, type RewardCardContent } from '../panels/RewardCard';
 import { safeArea, viewportSize, type SafeArea } from '../ui/display';
 import { COLORS, css, FONT } from '../ui/theme';
 import type { VillageScene, WalkTarget } from './VillageScene';
+
+/** How long the note says the gate is shut (ms) */
+const GATE_LOCKED_MS = 3000;
 
 interface HudData {
   arrival?: Arrival;
@@ -34,6 +40,8 @@ export class VillageHudScene extends Phaser.Scene {
   private save!: SaveData;
   private arrival: Arrival | undefined;
   private arrivalUntil = 0;
+  /** Until when the note says the gate is shut (before the elder's first talk) */
+  private lockedUntil = 0;
   private u = 1;
   private sa: SafeArea = { top: 0, right: 0, bottom: 0, left: 0 };
   private objects: Phaser.GameObjects.GameObject[] = [];
@@ -105,6 +113,13 @@ export class VillageHudScene extends Phaser.Scene {
     const onArrived = (id: StationId) => this.open(id);
     this.world.events.on('station', onStation);
     this.world.events.on('arrived', onArrived);
+    const onLocked = () => {
+      this.lockedUntil = this.time.now + GATE_LOCKED_MS;
+      this.time.delayedCall(GATE_LOCKED_MS + 50, () => this.build());
+      this.build();
+    };
+    this.lockedUntil = 0;
+    this.world.events.on('gatelocked', onLocked);
 
     this.setupInput();
     this.build();
@@ -116,6 +131,7 @@ export class VillageHudScene extends Phaser.Scene {
       this.closeReward();
       this.world.events.off('station', onStation);
       this.world.events.off('arrived', onArrived);
+      this.world.events.off('gatelocked', onLocked);
       this.panel?.destroy();
       this.panel = null;
       this.controls.setMove(0, 0);
@@ -290,6 +306,7 @@ export class VillageHudScene extends Phaser.Scene {
       ay + Math.sin(angle) * r + Math.sin(angle - Math.PI / 2) * side,
     );
     this.arrowMark
+      .setText(newsMark(newsOf(this.save, 'elder')))
       .setFontSize(Math.round(16 * u))
       .setPosition(ax, ay)
       .setVisible(true);
@@ -318,6 +335,10 @@ export class VillageHudScene extends Phaser.Scene {
       this.panel = openVillagePanel(this, { width: W, height: H, u, sa: this.sa }, this.openId, {
         save: this.save,
         commit: (save) => this.commit(save),
+        setOut: () => {
+          this.close();
+          this.world.setOut();
+        },
         celebrate: (card) => this.showReward(card),
         close: () => this.close(),
       });
@@ -336,10 +357,10 @@ export class VillageHudScene extends Phaser.Scene {
 
     // What came home, for a few seconds
     const noteTop = top + 50 * u;
-    if (this.arrival && this.time.now < this.arrivalUntil) {
-      const news = hasNews(this.save, 'elder') ? ` ${VILLAGERS.elder.name} wants to speak with you.` : '';
-      const t = this.text(left + 10 * u, noteTop + 10 * u, describeArrival(this.arrival) + news, 13, {
-        color: this.arrival.reason === 'fallen' ? '#fde68a' : '#bbf7d0',
+    const note = this.note();
+    if (note) {
+      const t = this.text(left + 10 * u, noteTop + 10 * u, note.text, 13, {
+        color: note.color,
         wordWrap: { width: right - left - 20 * u },
       });
       const g = this.track(this.add.graphics());
@@ -349,7 +370,7 @@ export class VillageHudScene extends Phaser.Scene {
 
     // The places, folded into a menu at the top right (open, it lists them; tap one to walk there)
     const news = hasNews(this.save, 'elder');
-    this.world.setNews('elder', news);
+    this.world.setNews('elder', newsOf(this.save, 'elder'));
     const bs = 40 * u;
     const bx = right - bs;
     const by = top;
@@ -373,7 +394,7 @@ export class VillageHudScene extends Phaser.Scene {
 
     // The first time: a hint where to find the places
     // (It waits until the note about what came home is gone, so they do not overlap.)
-    const noteShown = !!this.arrival && this.time.now < this.arrivalUntil;
+    const noteShown = this.note() !== null;
     if (!this.tipSeen && !this.menuOpen && !noteShown) {
       const t = this.text(0, 0, 'Find your way around here', 13, { fontStyle: 'bold', color: '#1c1917' });
       const tw = t.width + 24 * u;
@@ -494,11 +515,33 @@ export class VillageHudScene extends Phaser.Scene {
     }
   }
 
-  /** The small "!" of a villager with news */
+  /** The small "!" (a quest) or "?" (a reward) of a villager with news */
   private badge(x: number, y: number, depth = 1): void {
     const g = this.track(this.add.graphics().setDepth(depth));
     g.fillStyle(COLORS.accent, 1).fillCircle(x, y, 7 * this.u);
-    this.text(x, y, '!', 11, { fontStyle: 'bold', color: '#1c1917' }).setOrigin(0.5).setDepth(depth);
+    this.text(x, y, newsMark(newsOf(this.save, 'elder')), 11, { fontStyle: 'bold', color: '#1c1917' })
+      .setOrigin(0.5)
+      .setDepth(depth);
+  }
+
+  /**
+   * The note under the header: the gate is shut (before the elder's first talk), what came home, or who
+   * wants to speak with you; null when there is nothing to say.
+   */
+  private note(): { text: string; color: string } | null {
+    const line = newsLine(this.save, 'elder');
+    if (this.time.now < this.lockedUntil) {
+      return { text: `Speak with ${VILLAGERS.elder.name} first.`, color: '#fde68a' };
+    }
+    if (this.arrival && this.time.now < this.arrivalUntil) {
+      return {
+        text: describeArrival(this.arrival) + (line ? ` ${line}` : ''),
+        color: this.arrival.reason === 'fallen' ? '#fde68a' : '#bbf7d0',
+      };
+    }
+    // A new game: the elder waits with the lantern; the note stays until you have spoken with him.
+    if (this.save.quests.fire === 'offered') return { text: line, color: '#fde68a' };
+    return null;
   }
 
   // ---------------------------------------------------------------- helpers
