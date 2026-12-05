@@ -105,6 +105,7 @@ const FIRE_REWARD = {
   icon: 'icon-embers',
   label: embersText(FIRE_QUEST.rewardEmbers),
   amount: FIRE_QUEST.rewardEmbers,
+  text: FIRE_QUEST.tips.embers,
 };
 
 /** What a villager says right now, and the buttons below it. */
@@ -121,8 +122,8 @@ function dialogue(host: VillagePanelHost, id: VillagerId): DialoguePanelOptions 
       rewards: {
         title: 'You receive',
         items: [
-          { icon: 'lantern-0', label: 'Lantern' },
-          { icon: 'icon-feather', label: 'Phoenix Feather' },
+          { icon: 'lantern-0', label: 'Lantern', text: FIRE_QUEST.tips.lantern },
+          { icon: 'icon-feather', label: 'Phoenix Feather', text: FIRE_QUEST.tips.feather },
         ],
       },
       buttons: [

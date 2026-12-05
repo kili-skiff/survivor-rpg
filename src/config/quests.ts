@@ -22,6 +22,14 @@ export const FIRE_QUEST = {
   rewardEmbers: 30,
   /** Phoenix Feathers the elder gives with the lantern */
   giftFeathers: 1,
+  /** Tooltips of the gifts and the reward in the elder's dialogue */
+  tips: {
+    lantern: 'Lights the dark around you in a fight. The trader sells brighter ones.',
+    feather:
+      'Burn it to go home with everything you carry: after a fight, or in the middle of one by standing ' +
+      'still in its flame for 2 seconds. You can carry 3; the trader sells more.',
+    embers: 'Kept for good, even when you fall. Spend them at the Hearth and the trader.',
+  },
   elder: {
     offered:
       'The darkness has broken in, wanderer. The old watchfires went cold, and with them the safe roads.\n\n' +

@@ -8,6 +8,8 @@ export interface RewardItem {
   label: string;
   /** A number in the label that counts up on the reward card (e.g. the embers) */
   amount?: number;
+  /** What it is good for, shown as a tooltip in the dialogue */
+  text?: string;
 }
 
 export interface RewardCardContent {

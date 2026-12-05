@@ -30,6 +30,8 @@ export interface DialoguePanelOptions {
  */
 export class DialoguePanel {
   private objects: Phaser.GameObjects.GameObject[] = [];
+  /** The open tooltip of a reward chip */
+  private tip: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -45,6 +47,7 @@ export class DialoguePanel {
   }
 
   destroy(): void {
+    this.hideTip();
     for (const o of this.objects) o.destroy();
     this.objects = [];
   }
@@ -55,6 +58,8 @@ export class DialoguePanel {
       this.scene.add.rectangle(0, 0, W, H, 0x0c0a12, this.opts.opaque ? 1 : 0.85).setOrigin(0, 0),
     );
     shade.setDepth(100).setInteractive();
+    // A tap anywhere else closes an open tooltip.
+    shade.on('pointerdown', () => this.hideTip());
 
     // Wider on a wide screen, so a long text needs fewer lines of the little height there is.
     const w = Math.min(W - sa.left - sa.right - 32 * u, (W > H * 1.3 ? 600 : 440) * u);
@@ -126,7 +131,7 @@ export class DialoguePanel {
       icon.setScale((chipH - 12 * u) / Math.max(icon.width, icon.height));
       const label = this.text(0, cy, item.label, 14, { fontStyle: 'bold' }).setOrigin(0, 0.5);
       const cw = 10 * u + icon.displayWidth + 8 * u + label.width + 12 * u;
-      return { icon, label, cw };
+      return { icon, label, cw, text: item.text };
     });
     const total = chips.reduce((s, c) => s + c.cw, 0) + gap * (chips.length - 1);
     const g = this.track(this.scene.add.graphics().setDepth(101));
@@ -136,8 +141,56 @@ export class DialoguePanel {
       g.lineStyle(1.5 * u, COLORS.accent, 0.55).strokeRoundedRect(cx, cy - chipH / 2, c.cw, chipH, 10 * u);
       c.icon.setX(cx + 10 * u + c.icon.displayWidth / 2);
       c.label.setX(cx + 10 * u + c.icon.displayWidth + 8 * u);
+      const text = c.text;
+      if (text) {
+        // Hover (mouse) or tap (touch) shows what it is good for.
+        const zone = this.track(
+          this.scene.add
+            .zone(cx + c.cw / 2, cy, c.cw, chipH)
+            .setDepth(103)
+            .setInteractive({ useHandCursor: true }),
+        );
+        const anchor = { x: cx + c.cw / 2, y: cy - chipH / 2 };
+        zone.on(
+          'pointerover',
+          (p: Phaser.Input.Pointer) => p.wasTouch || this.showTip(anchor.x, anchor.y, text),
+        );
+        zone.on('pointerout', (p: Phaser.Input.Pointer) => p.wasTouch || this.hideTip());
+        zone.on('pointerdown', () => this.showTip(anchor.x, anchor.y, text));
+      }
       cx += c.cw + gap;
     }
+  }
+
+  /** A small box above a reward chip, telling what it is good for. */
+  private showTip(x: number, bottom: number, value: string): void {
+    this.hideTip();
+    const { width: W, u, sa } = this.frame;
+    const pad = 10 * u;
+    const maxW = Math.min(260 * u, W - sa.left - sa.right - 24 * u);
+    const t = this.scene.add
+      .text(0, 0, value, {
+        fontFamily: FONT,
+        fontSize: `${Math.round(12 * u)}px`,
+        color: '#e4e4e7',
+        lineSpacing: 2 * u,
+        wordWrap: { width: maxW - pad * 2 },
+      })
+      .setDepth(106);
+    const w = t.width + pad * 2;
+    const h = t.height + pad * 2;
+    const left = Phaser.Math.Clamp(x - w / 2, sa.left + 12 * u, W - sa.right - 12 * u - w);
+    const top = bottom - 6 * u - h;
+    t.setPosition(left + pad, top + pad);
+    const g = this.scene.add.graphics().setDepth(105);
+    g.fillStyle(0x0f0c17, 0.97).fillRoundedRect(left, top, w, h, 8 * u);
+    g.lineStyle(1.5 * u, COLORS.accent, 0.8).strokeRoundedRect(left, top, w, h, 8 * u);
+    this.tip = [g, t];
+  }
+
+  private hideTip(): void {
+    for (const o of this.tip) o.destroy();
+    this.tip = [];
   }
 
   private button(x: number, y: number, w: number, h: number, b: DialogueButton): void {
