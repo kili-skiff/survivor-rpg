@@ -308,13 +308,48 @@ export class EnemySystem {
 
   /** One enemy of a type that fits the fight time and ring, normal or elite. */
   private spawnAt(x: number, y: number, runTime: number, fightTime: number): void {
+    this.spawnOne(x, y, runTime, fightTime, Math.random() < this.elites);
+  }
+
+  /** One enemy of a type that fits the fight time and ring; an elite gets `eliteHpMul` times an elite's health. */
+  private spawnOne(
+    x: number,
+    y: number,
+    runTime: number,
+    fightTime: number,
+    elite: boolean,
+    eliteHpMul = 1,
+  ): void {
     const def = pickEnemy(runTime, ENEMY_LIST, Math.random, this.ringNumber);
     const e = this.group.get(x, y, def.texture) as Enemy | null;
     if (!e) return;
-    const elite = Math.random() < this.elites;
-    const hp = enemyHpMultiplier(fightTime) * this.ring.hp * (elite ? ELITE.hp : 1) * this.hpMul;
+    const hp = enemyHpMultiplier(fightTime) * this.ring.hp * (elite ? ELITE.hp * eliteHpMul : 1) * this.hpMul;
     e.spawn(def, x, y, hp, this.ring.damage * (elite ? ELITE.damage : 1), elite);
     e.placedAt = this.now();
+  }
+
+  /**
+   * An ambush (event hexes): `count` enemies close in from all around at once, just outside the view; the first
+   * `elites` of them are elites.
+   */
+  ambush(count: number, elites: number, runTime: number, fightTime: number): void {
+    const dist = this.viewDiag / 2 + 20;
+    const turn = Math.random() * Math.PI * 2;
+    for (let i = 0; i < count; i++) {
+      const a = turn + (i / count) * Math.PI * 2;
+      this.spawnOne(
+        this.target.x + Math.cos(a) * dist,
+        this.target.y + Math.sin(a) * dist,
+        runTime,
+        fightTime,
+        i < elites,
+      );
+    }
+  }
+
+  /** One elite right at (x, y) with `hpMul` times an elite's health (a beast that wakes up). */
+  eliteAt(x: number, y: number, runTime: number, fightTime: number, hpMul: number): void {
+    this.spawnOne(x, y, runTime, fightTime, true, hpMul);
   }
 
   update(): void {

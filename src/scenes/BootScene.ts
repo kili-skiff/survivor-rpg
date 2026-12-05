@@ -243,6 +243,46 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(0xfde68a).fillTriangle(24, 14, 31, 31, 17, 31);
     });
 
+    // Event hexes (config/events.ts): the "?" on the map, and placeholders for what waits there.
+    make('event-mark', 32, 32, (g) => {
+      g.fillStyle(0x0d0b12, 0.85).fillCircle(16, 16, 16);
+      g.lineStyle(2, 0xc084fc, 1).strokeCircle(16, 16, 14.5);
+      g.lineStyle(4, 0xf5f3ff, 1);
+      g.beginPath();
+      g.arc(16, 12, 5.5, Math.PI, Math.PI * 2.5);
+      g.lineTo(16, 20);
+      g.strokePath();
+      g.fillStyle(0xf5f3ff).fillCircle(16, 25.5, 2.4);
+    });
+    make('event-lantern', 40, 32, (g) => {
+      // A lantern lying on its side, a faint glow still inside.
+      g.fillStyle(0x000000, 0.3).fillEllipse(20, 27, 34, 8);
+      g.fillStyle(0x3f3a36).fillRoundedRect(6, 10, 26, 16, 4);
+      g.fillStyle(0xf59e0b, 0.85).fillRoundedRect(10, 13, 18, 10, 3);
+      g.fillStyle(0xfde68a).fillCircle(19, 18, 3);
+      g.lineStyle(2, 0x57534e).strokeRoundedRect(6, 10, 26, 16, 4);
+      g.lineStyle(2, 0x57534e).strokeCircle(36, 18, 4);
+    });
+    make('event-hut', 88, 80, (g) => {
+      g.fillStyle(0x000000, 0.3).fillEllipse(44, 74, 80, 12);
+      g.fillStyle(0x4a3424).fillRect(12, 34, 64, 40);
+      g.fillStyle(0x3a281b);
+      for (let y = 40; y < 74; y += 8) g.fillRect(12, y, 64, 2);
+      g.fillStyle(0x2a1d14).fillTriangle(44, 4, 86, 38, 2, 38);
+      g.fillStyle(0x3b2a1e).fillTriangle(44, 10, 78, 36, 10, 36);
+      g.fillStyle(0x0d0b12).fillRect(36, 48, 16, 26);
+      g.fillStyle(0x6b4a32).fillRect(52, 48, 5, 26);
+    });
+    make('event-sleeper', 72, 48, (g) => {
+      // A dark beast curled up, eyes shut, on a few glowing embers.
+      g.fillStyle(0x000000, 0.35).fillEllipse(36, 42, 66, 10);
+      g.fillStyle(0xf97316, 0.8).fillCircle(14, 40, 3).fillCircle(58, 41, 3).fillCircle(48, 43, 2);
+      g.fillStyle(0x2d2438).fillEllipse(38, 28, 56, 30);
+      g.fillStyle(0x3b3049).fillEllipse(18, 26, 26, 22);
+      g.fillStyle(0x2d2438).fillTriangle(10, 18, 14, 6, 18, 17).fillTriangle(22, 16, 27, 5, 29, 17);
+      g.lineStyle(2, 0x9ca3af).lineBetween(11, 26, 16, 27).lineBetween(20, 27, 25, 26);
+    });
+
     // Player
     make('player', 34, 34, (g) => {
       g.fillStyle(0x000000, 0.25).fillEllipse(17, 29, 22, 7);

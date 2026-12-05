@@ -1,0 +1,60 @@
+// Event hexes ("?", see docs/vision.md, The world): quiet places in the dark you walk up to. Which hexes hold
+// one and what waits there is rolled anew for every expedition (logic/events.ts). A new event is an entry
+// here, its card in `eventCard` (logic/events.ts) and, for a new kind of outcome, its handling in the fight
+// (systems/EventSystem.ts, GameScene).
+
+export type EventId = 'lantern' | 'hut' | 'sleeper';
+
+export interface EventDef {
+  id: EventId;
+  /** Shown as the card's title and in the fight's banner */
+  name: string;
+  /** Appears from this ring outwards */
+  minRing: number;
+  /** How often it is rolled (relative weight) */
+  weight: number;
+  /** Texture of the thing you walk up to (BootScene draws a placeholder for each) */
+  prop: string;
+}
+
+export const EVENTS: Record<EventId, EventDef> = {
+  lantern: { id: 'lantern', name: 'A Forgotten Lantern', minRing: 2, weight: 3, prop: 'event-lantern' },
+  hut: { id: 'hut', name: 'An Abandoned Hut', minRing: 2, weight: 3, prop: 'event-hut' },
+  sleeper: { id: 'sleeper', name: 'A Sleeping Beast', minRing: 3, weight: 2, prop: 'event-sleeper' },
+};
+
+export const EVENT_HEXES = {
+  /** Share of hexes that hold an event on an expedition (two never stand side by side) */
+  share: 0.12,
+  /** No events closer to the village than this */
+  minRing: 2,
+  /** Symbol of an event hex on the map (BootScene) */
+  icon: 'event-mark',
+  /** The thing waits this far from where you come in (px), in a random direction */
+  placeDistance: 300,
+  /** Stand this close to it (px) for `interactSec` seconds to find out what it is */
+  interactRadius: 60,
+  interactSec: 0.8,
+  /** Once all is done, the place stays quiet this long (s) before the fight ends as cleared */
+  quietSec: 1.5,
+} as const;
+
+/** The numbers of each event. Embers are counted in ember drops of the ring (`embersPerDrop`). */
+export const EVENT_RULES = {
+  lantern: { emberDrops: 8 },
+  hut: {
+    /** Chance that the hut is a trap: an ambush first, the chest after it */
+    trapChance: 0.35,
+    /** Enemies in the ambush: base plus this many per ring, at most max; one of them an elite */
+    ambushBase: 10,
+    ambushPerRing: 3,
+    ambushMax: 40,
+  },
+  sleeper: {
+    /** Sneaking past it: a few embers it was lying on */
+    sneakEmberDrops: 3,
+    /** Waking it: it fights as an elite with this many times an elite's health, and leaves a chest and embers */
+    hpMul: 3,
+    wakeEmberDrops: 12,
+  },
+} as const;

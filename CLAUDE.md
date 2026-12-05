@@ -203,7 +203,8 @@ weapon, ores and the blacksmith.
 ### Milestone 3: depth
 
 - [ ] Herb garden: plant herbs and harvest more of them, growing in real time, new plants from seeds
-- [ ] Event hexes marked "?" (luck, choice, challenge, encounter)
+- [ ] Event hexes marked "?" (luck, choice, challenge, encounter). Done: walkable events rolled per
+      expedition (lantern, hut, sleeping beast). Open: feather shrine, dark altar, echo stones
 - [ ] More bosses, guarding dungeons or important places; seeds as finds that only count once you are home
 
 ### Milestone 4: world and endgame
