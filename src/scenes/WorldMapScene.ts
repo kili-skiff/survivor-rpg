@@ -12,6 +12,7 @@ import { BIOME_TILES, POI_TILES, TILESET } from '../config/tiles';
 import {
   hexEquals,
   hexDistance,
+  hexesInRectFlat,
   hexKey,
   hexToPixelFlat,
   ORIGIN,
@@ -36,7 +37,6 @@ import {
   isAtHome,
   isCleared,
   isDeadEnd,
-  isDiscovered,
   isLit,
   isUsedUp,
   travelKind,
@@ -67,6 +67,9 @@ const DRAG_THRESHOLD = 8;
 /** How long "Return to village" must be held, so a stray tap never ends the expedition (ms) */
 const HOLD_TO_CONFIRM_MS = 1000;
 /** Map zoom limits (1 = default size) */
+/** Tiles are layered back to front (trees overlap the hexes behind them), all within this band of depths */
+const TILE_DEPTH = 0.1;
+const TILE_DEPTH_SPREAD = 0.09;
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.5;
 /** Ring and pin colour for quest goals on the map */
@@ -96,6 +99,21 @@ interface DragState {
  */
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** What the map draws for one hex near the screen; made when it comes into view, dropped when it leaves. */
+interface HexView {
+  hex: WorldHex;
+  /** Its tile (null when the tile art could not be loaded) */
+  tile: Phaser.GameObjects.Image | null;
+  /** The glyph of a point of interest without its own tile */
+  label: Phaser.GameObjects.Text | null;
+  /** A small herb that shows which herb grows there */
+  herb: Phaser.GameObjects.Image | null;
+  /** The goal of the fight waiting there (config/goals.ts), top left in the hex */
+  goal: Phaser.GameObjects.Image | null;
+  /** What clearing it brings (config/rewards.ts), top right in the hex */
+  reward: Phaser.GameObjects.Image | null;
+}
+
 export class WorldMapScene extends Phaser.Scene {
   private world!: World;
   private save!: SaveData;
@@ -117,17 +135,25 @@ export class WorldMapScene extends Phaser.Scene {
   private fires!: Phaser.GameObjects.Graphics;
   /** Arrows at the screen edge pointing to quest goals that are off screen */
   private questArrows!: Phaser.GameObjects.Graphics;
-  /** One tile image per hex (empty when the tile art could not be loaded) */
-  private tiles: { hex: WorldHex; image: Phaser.GameObjects.Image }[] = [];
+  /** Whether the tile art is loaded; without it hexes are drawn as coloured shapes */
+  private hasTiles = false;
   private tileScale = 1;
-  private poiLabels: { hex: WorldHex; text: Phaser.GameObjects.Text }[] = [];
-  /** A small herb in each hex that shows which herb grows there */
-  private herbIcons: { hex: WorldHex; icon: Phaser.GameObjects.Image }[] = [];
-  /** The goal of the fight waiting in each hex (config/goals.ts), top left in the hex */
-  private goalIcons: { hex: WorldHex; icon: Phaser.GameObjects.Image }[] = [];
-  /** What clearing each hex brings (config/rewards.ts), top right in the hex */
-  private rewardIcons: { hex: WorldHex; icon: Phaser.GameObjects.Image }[] = [];
-  /** Night fog drifting over the whole map; the village and lit watchfires glow through it */
+  /**
+   * The hexes on screen and a little around it, by hex key. Only these are drawn, so the map can go on
+   * without an edge; they are made and dropped as the camera moves.
+   */
+  private views = new Map<string, HexView>();
+  /** The screen area (rounded to hexes) the views were last made for */
+  private viewFor = '';
+  /** What the unexplored hexes were last drawn for (see drawMap) */
+  private mapDrawnFor: { view: string; seen: object } | null = null;
+  /** The hexes you can see, for the progress they were worked out for (see seenNow) */
+  private seen: {
+    world: WorldProgress;
+    quests: SaveData['quests'];
+    value: { all: boolean; keys: ReadonlySet<string> };
+  } | null = null;
+  /** Night fog drifting over the map; the village and lit watchfires glow through it */
   private fog!: MapFog;
   private marker!: Phaser.GameObjects.Image;
   /** The lantern in the watchman's hand and its chain; null when its texture is missing */
@@ -171,11 +197,11 @@ export class WorldMapScene extends Phaser.Scene {
     this.world = seasonWorld();
     this.save = loadSave(safeStorage());
     this.selected = null;
-    this.poiLabels = [];
-    this.herbIcons = [];
-    this.goalIcons = [];
-    this.rewardIcons = [];
-    this.tiles = [];
+    this.hasTiles = this.textures.exists(TILESET.key);
+    this.views = new Map();
+    this.viewFor = '';
+    this.mapDrawnFor = null;
+    this.seen = null;
     this.hud = [];
     this.menuPanel = null;
     this.menuView = 'closed';
@@ -198,58 +224,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.hudCam = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.questArrows = this.add.graphics().setDepth(9).setScrollFactor(0);
     this.cameras.main.ignore(this.questArrows);
-    if (this.textures.exists(TILESET.key)) {
-      // Back to front, so trees and mountains overlap the hexes behind them.
-      const byRow = [...allHexes(this.world)].sort(
-        (a, b) => hexToPixelFlat(a.hex, 1).y - hexToPixelFlat(b.hex, 1).y,
-      );
-      for (const h of byRow) {
-        const image = this.add
-          .image(0, 0, TILESET.key, this.tileFrame(h))
-          .setOrigin(0.5, TILESET.faceCenterY / TILESET.frameHeight);
-        this.tiles.push({ hex: h, image });
-      }
-    }
-    for (const h of allHexes(this.world)) {
-      // Points of interest with their own tile need no glyph.
-      // Watchfires are drawn as fires; points of interest with their own tile need no glyph.
-      if (!h.poi || h.poi === 'watchfire' || (this.tiles.length > 0 && POI_TILES[h.poi] !== undefined))
-        continue;
-      const text = this.add
-        .text(0, 0, POIS[h.poi].glyph, {
-          fontFamily: FONT,
-          fontStyle: 'bold',
-          color: '#ffffff',
-          stroke: '#000000',
-          strokeThickness: 3,
-        })
-        .setOrigin(0.5)
-        // Below the fog, like the tiles they sit on.
-        .setDepth(0.3);
-      this.poiLabels.push({ hex: h, text });
-    }
-    for (const h of allHexes(this.world)) {
-      if (!h.herbs) continue;
-      const icon = this.add
-        .image(0, 0, 'herb')
-        .setTint(herbForecast(h.biome, h.ring).common.color)
-        // Below the fog, like the tiles they sit on.
-        .setDepth(0.3);
-      this.herbIcons.push({ hex: h, icon });
-    }
-    for (const h of allHexes(this.world)) {
-      // No fight in the village, and the tower is sealed.
-      if (h.poi === 'village' || h.poi === 'tower') continue;
-      // Below the fog, like the tiles they sit on.
-      const icon = this.add.image(0, 0, GOALS.icons.survive).setDepth(0.31);
-      this.goalIcons.push({ hex: h, icon });
-      this.rewardIcons.push({ hex: h, icon: this.add.image(0, 0, REWARDS.icons.embers).setDepth(0.31) });
-    }
-    this.fog = new MapFog(
-      this,
-      [...allHexes(this.world)].filter((h) => h.poi === 'watchfire').map((h) => h.key),
-      hexKey(ORIGIN),
-    );
+    this.fog = new MapFog(this, hexKey(ORIGIN), (o) => this.hudCam.ignore(o));
     // The watchman stands on the map, or the placeholder when the sprite sheet is missing.
     const playerSheet = CHARACTER_SPRITES.player;
     this.marker = this.textures.exists(playerSheet.key)
@@ -272,13 +247,7 @@ export class WorldMapScene extends Phaser.Scene {
       this.marker,
       this.lanternChain,
       ...(this.mapLantern ? [this.mapLantern] : []),
-      ...this.tiles.map((t) => t.image),
-      ...this.poiLabels.map((l) => l.text),
-      ...this.herbIcons.map((h) => h.icon),
-      // Without these the HUD camera draws the goal and reward symbols a second time, unscrolled and
-      // unzoomed: a copy of the symbols around the player, offset towards the top left of the screen.
-      ...this.goalIcons.map((g) => g.icon),
-      ...this.rewardIcons.map((r) => r.icon),
+      // The hexes' tiles and symbols are hidden from it as they are made (see makeView).
       ...this.fog.objects(),
     ]);
     this.cameras.main.setZoom(
@@ -288,6 +257,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.setupInput();
     this.layout();
     this.centerOn(parseHexKey(this.save.world.position));
+    this.refreshView();
     // Coming back from a fight next to the tower completes the quest.
     this.commit(this.save);
 
@@ -304,9 +274,16 @@ export class WorldMapScene extends Phaser.Scene {
 
   override update(_t: number, deltaMs: number): void {
     this.time0 += deltaMs / 1000;
+    this.refreshView();
     this.drawMap(deltaMs / 1000);
     // DEV: "fog off" also clears the drifting clouds, so the tiles can be checked unobscured.
-    this.fog.update(deltaMs / 1000, this.time0, (key) => isLit(this.save.world, key), !this.devReveal());
+    this.fog.update(
+      deltaMs / 1000,
+      this.time0,
+      this.screenRect(),
+      (key) => isLit(this.save.world, key),
+      !this.devReveal(),
+    );
     const pos = hexToPixelFlat(parseHexKey(this.save.world.position), this.hexSize);
     this.marker.setPosition(pos.x, pos.y - Math.abs(Math.sin(this.time0 * 3)) * 3 * this.u);
     this.updateLantern();
@@ -359,7 +336,7 @@ export class WorldMapScene extends Phaser.Scene {
       bottom: sa.bottom * this.rs,
       left: sa.left * this.rs,
     };
-    if (this.tiles.length > 0) {
+    if (this.hasTiles) {
       // Pixel art stays crisp at whole-number scales.
       this.tileScale = Math.max(1, Math.round((30 * this.u) / (TILESET.faceWidth / 2)));
       this.hexSize = (TILESET.faceWidth / 2) * this.tileScale;
@@ -370,58 +347,127 @@ export class WorldMapScene extends Phaser.Scene {
     // In landscape the button sits beside the text, so the panel can be much shorter.
     this.panelH = this.sa.bottom + (this.isWide() ? 112 : 184) * this.u;
 
-    for (const { hex, image } of this.tiles) {
-      const p = hexToPixelFlat(hex.hex, this.hexSize);
-      image.setPosition(p.x, p.y).setScale(this.tileScale);
-    }
-    for (const { hex, text } of this.poiLabels) {
-      const p = hexToPixelFlat(hex.hex, this.hexSize);
-      text.setPosition(p.x, p.y).setFontSize(Math.round(15 * this.u));
-    }
-    for (const { hex, icon } of this.herbIcons) {
-      const p = hexToPixelFlat(hex.hex, this.hexSize);
-      // Bottom of the hex, so it does not cover point-of-interest glyphs or the player.
-      icon.setPosition(p.x, p.y + this.hexSize * 0.58).setDisplaySize(11 * this.u, 12 * this.u);
-    }
-    for (const { hex, icon } of this.goalIcons) {
-      const p = hexToPixelFlat(hex.hex, this.hexSize);
-      // Top left of the hex: herbs sit at the bottom, the player and place symbols in the middle.
-      icon
-        .setPosition(p.x - this.hexSize * 0.42, p.y - this.hexSize * 0.48)
-        .setDisplaySize(18 * this.u, 18 * this.u);
-    }
-    for (const { hex, icon } of this.rewardIcons) {
-      const p = hexToPixelFlat(hex.hex, this.hexSize);
-      // Top right, opposite the goal.
-      icon
-        .setPosition(p.x + this.hexSize * 0.42, p.y - this.hexSize * 0.48)
-        .setDisplaySize(18 * this.u, 18 * this.u);
-    }
+    for (const view of this.views.values()) this.layoutView(view);
     if (this.marker.texture.key === CHARACTER_SPRITES.player.key) {
       // The watchman fits on a hex with room to see the tile below.
-      this.marker.setScale(this.tiles.length > 0 ? this.tileScale * 0.38 : 0.5 * this.u);
+      this.marker.setScale(this.hasTiles ? this.tileScale * 0.38 : 0.5 * this.u);
     } else {
       this.marker.setScale(1.1 * this.u);
     }
-    this.layoutFog();
+    this.fog.layout(this.hexSize, this.world.radius);
+    // Hexes and fires sit elsewhere at the new size.
+    this.refreshView(true);
     this.buildHud();
     // An open menu is drawn again to fit the new size.
     if (this.menuView !== 'closed') this.showMenu(this.menuView);
   }
 
-  /** Fits the fog to the map: its extent and the watchfire positions depend on the hex size. */
-  private layoutFog(): void {
-    const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
-    const fires = new Map<string, { x: number; y: number }>();
-    for (const h of allHexes(this.world)) {
-      const p = hexToPixelFlat(h.hex, this.hexSize);
-      bounds.minX = Math.min(bounds.minX, p.x);
-      bounds.minY = Math.min(bounds.minY, p.y);
-      bounds.maxX = Math.max(bounds.maxX, p.x);
-      bounds.maxY = Math.max(bounds.maxY, p.y);
-      if (h.poi === 'watchfire' || h.poi === 'village') fires.set(h.key, p);
+  /** The part of the map on screen, in map coordinates. */
+  private screenRect(): { left: number; top: number; right: number; bottom: number } {
+    const a = this.screenToWorld(0, 0);
+    const b = this.screenToWorld(this.cameras.main.width, this.cameras.main.height);
+    return { left: a.x, top: a.y, right: b.x, bottom: b.y };
+  }
+
+  /**
+   * Makes what is drawn for the hexes on screen (and one hex around it) and drops what scrolled out of view.
+   * Only does the work when the view moved by about a hex, or when `force`d (a new hex size).
+   */
+  private refreshView(force = false): void {
+    const view = this.screenRect();
+    const size = this.hexSize;
+    const at = [view.left, view.top, view.right, view.bottom].map((v) => Math.floor(v / size)).join(',');
+    const key = `${at}|${size}`;
+    if (!force && key === this.viewFor) return;
+    this.viewFor = key;
+    const wanted = new Set<string>();
+    for (const h of hexesInRectFlat(view.left, view.top, view.right, view.bottom, size, 2)) {
+      const info = this.world.hexes.get(hexKey(h));
+      if (!info) continue;
+      wanted.add(info.key);
+      if (this.views.has(info.key)) continue;
+      const made = this.makeView(info);
+      this.views.set(info.key, made);
+      this.layoutView(made);
     }
-    this.fog.layout(this.hexSize, bounds, fires);
+    for (const [k, v] of this.views) {
+      if (wanted.has(k)) continue;
+      this.dropView(v);
+      this.views.delete(k);
+      this.light.delete(k);
+    }
+    // Firelight reaches further than a hex: fires a little off screen still light its edge.
+    const reach = Math.ceil(MapFog.glowReachHexes());
+    const fires = new Map<string, { x: number; y: number }>();
+    for (const h of hexesInRectFlat(view.left, view.top, view.right, view.bottom, size, reach)) {
+      const info = this.world.hexes.get(hexKey(h));
+      if (info?.poi === 'watchfire' || info?.poi === 'village')
+        fires.set(info.key, hexToPixelFlat(info.hex, size));
+    }
+    this.fog.setFires(fires);
+  }
+
+  private makeView(h: WorldHex): HexView {
+    const below = 0.3; // Below the fog, like the tiles they sit on.
+    const tile = this.hasTiles
+      ? this.add
+          .image(0, 0, TILESET.key, this.tileFrame(h))
+          .setOrigin(0.5, TILESET.faceCenterY / TILESET.frameHeight)
+          // Back to front, so trees and mountains overlap the hexes behind them.
+          .setDepth(
+            TILE_DEPTH +
+              Phaser.Math.Clamp(hexToPixelFlat(h.hex, 1).y * 1e-6, -TILE_DEPTH_SPREAD, TILE_DEPTH_SPREAD),
+          )
+      : null;
+    // Watchfires are drawn as fires; points of interest with their own tile need no glyph.
+    const glyph = h.poi && h.poi !== 'watchfire' && !(this.hasTiles && POI_TILES[h.poi] !== undefined);
+    const label = glyph
+      ? this.add
+          .text(0, 0, POIS[h.poi!].glyph, {
+            fontFamily: FONT,
+            fontStyle: 'bold',
+            color: '#ffffff',
+            stroke: '#000000',
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5)
+          .setDepth(below)
+      : null;
+    const herb = h.herbs
+      ? this.add.image(0, 0, 'herb').setTint(herbForecast(h.biome, h.ring).common.color).setDepth(below)
+      : null;
+    // No fight in the village, and the tower is sealed.
+    const fights = h.poi !== 'village' && h.poi !== 'tower';
+    const goal = fights ? this.add.image(0, 0, GOALS.icons.survive).setDepth(below + 0.01) : null;
+    const reward = fights ? this.add.image(0, 0, REWARDS.icons.embers).setDepth(below + 0.01) : null;
+    const view: HexView = { hex: h, tile, label, herb, goal, reward };
+    // Without this the HUD camera draws them a second time, unscrolled and unzoomed.
+    this.hudCam.ignore(this.viewObjects(view));
+    return view;
+  }
+
+  private viewObjects(v: HexView): Phaser.GameObjects.GameObject[] {
+    return [v.tile, v.label, v.herb, v.goal, v.reward].filter((o): o is NonNullable<typeof o> => o !== null);
+  }
+
+  private dropView(v: HexView): void {
+    for (const o of this.viewObjects(v)) o.destroy();
+  }
+
+  /** Places a hex's tile and symbols for the current hex size. */
+  private layoutView(v: HexView): void {
+    const p = hexToPixelFlat(v.hex.hex, this.hexSize);
+    v.tile?.setPosition(p.x, p.y).setScale(this.tileScale);
+    v.label?.setPosition(p.x, p.y).setFontSize(Math.round(15 * this.u));
+    // Herbs at the bottom of the hex, so they do not cover point-of-interest glyphs or the player.
+    v.herb?.setPosition(p.x, p.y + this.hexSize * 0.58).setDisplaySize(11 * this.u, 12 * this.u);
+    // The goal top left, the reward top right: the player and place symbols sit in the middle.
+    v.goal
+      ?.setPosition(p.x - this.hexSize * 0.42, p.y - this.hexSize * 0.48)
+      .setDisplaySize(18 * this.u, 18 * this.u);
+    v.reward
+      ?.setPosition(p.x + this.hexSize * 0.42, p.y - this.hexSize * 0.48)
+      .setDisplaySize(18 * this.u, 18 * this.u);
   }
 
   private isWide(): boolean {
@@ -477,11 +523,15 @@ export class WorldMapScene extends Phaser.Scene {
     const progress = this.save.world;
     this.updateLight(progress, deltaSec);
     const pulse = 0.55 + Math.sin(this.time0 * 4) * 0.35;
-    const withTiles = this.tiles.length > 0;
-    g.clear();
+    const withTiles = this.hasTiles;
+    // With tiles only unexplored hexes are drawn here, so it only changes with the view or what is visible.
+    const seen = this.seenNow();
+    const same = withTiles && this.mapDrawnFor?.view === this.viewFor && this.mapDrawnFor.seen === seen;
+    if (!same) this.mapDrawnFor = { view: this.viewFor, seen };
+    if (!same) g.clear();
     const unexplored: { x: number; y: number }[] = [];
 
-    for (const h of allHexes(this.world)) {
+    for (const { hex: h } of same ? [] : this.views.values()) {
       const p = hexToPixelFlat(h.hex, this.hexSize);
       const discovered = this.isVisible(h.key);
       if (!discovered) {
@@ -497,9 +547,10 @@ export class WorldMapScene extends Phaser.Scene {
       g.fillPath().strokePath();
     }
     // The fog stays faint over unexplored hexes: they should look as black as ever.
-    this.fog.drawCover(unexplored, FOG_FILL, this.hexSize - 1.5 * u);
+    if (!same) this.fog.drawCover(unexplored, FOG_FILL, this.hexSize - 1.5 * u);
     // Hexes that are not cleared and not next to you, the village or a lit watchfire are dimmed.
-    for (const { hex, image } of this.tiles) {
+    for (const { hex, tile: image } of this.views.values()) {
+      if (!image) continue;
       const discovered = this.isVisible(hex.key);
       image.setVisible(discovered);
       if (discovered) image.setTint(mixColor(MAP_FOG.dim.tint, 0xffffff, this.lightOf(hex.key)));
@@ -534,16 +585,21 @@ export class WorldMapScene extends Phaser.Scene {
     this.drawWatchfires();
     this.drawQuestArrows(pulse);
 
-    for (const { hex, icon } of this.herbIcons) {
+    for (const { hex, herb: icon } of this.views.values()) {
+      if (!icon) continue;
       // No herb symbol on a hex next to you that is shut (behind you, or no sideways steps left).
-      const shut = blockedBecause(this.world, progress, hex.hex) !== null;
-      icon.setVisible(this.isVisible(hex.key) && !isUsedUp(progress, hex.key) && !shut);
+      const shown =
+        this.isVisible(hex.key) &&
+        !isUsedUp(progress, hex.key) &&
+        blockedBecause(this.world, progress, hex.hex) === null;
+      icon.setVisible(shown);
       icon.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
     // Goals change with every expedition, so the symbols follow the current one. They only show next to
     // the player.
     const at = parseHexKey(progress.position);
-    for (const { hex, icon } of this.goalIcons) {
+    for (const { hex, goal: icon } of this.views.values()) {
+      if (!icon) continue;
       const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
       const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
@@ -553,14 +609,16 @@ export class WorldMapScene extends Phaser.Scene {
       }
     }
     // Rewards show where goals show: next to the player.
-    for (const { hex, icon } of this.rewardIcons) {
+    for (const { hex, reward: icon } of this.views.values()) {
+      if (!icon) continue;
       const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
       const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       const reward = shown ? segmentForHex(hex, progress.expeditions).reward : null;
       if (reward) icon.setTexture(REWARDS.icons[reward]);
     }
-    for (const { hex, text } of this.poiLabels) {
+    for (const { hex, label: text } of this.views.values()) {
+      if (!text) continue;
       text.setVisible(this.isVisible(hex.key));
       text.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
       text.setColor(isLit(progress, hex.key) ? css(COLORS.accent) : '#ffffff');
@@ -647,7 +705,7 @@ export class WorldMapScene extends Phaser.Scene {
     }
     const step = deltaSec / MAP_FOG.dim.fadeSec;
     const reveal = this.devReveal(); // DEV: "fog off" shows every tile at full brightness.
-    for (const { key } of allHexes(this.world)) {
+    for (const key of this.views.keys()) {
       const target = reveal || this.bright.has(key) ? 1 : 0;
       const now = this.light.get(key) ?? target;
       this.light.set(key, now < target ? Math.min(target, now + step) : Math.max(target, now - step));
@@ -667,7 +725,7 @@ export class WorldMapScene extends Phaser.Scene {
     g.clear();
     const s = this.hexSize;
     const t = this.time0;
-    for (const h of allHexes(this.world)) {
+    for (const { hex: h } of this.views.values()) {
       if (h.poi !== 'watchfire') continue;
       const p = hexToPixelFlat(h.hex, s);
       const flicker = 0.85 + Math.sin(t * 7 + h.hex.q) * 0.08 + Math.sin(t * 13 + h.hex.r) * 0.07;
@@ -694,7 +752,7 @@ export class WorldMapScene extends Phaser.Scene {
    * `tileScale` screen pixels); the bowl's rim sits half a pixel below the hex centre.
    */
   private drawNestFlame(g: Phaser.GameObjects.Graphics, center: { x: number; y: number }): void {
-    const px = this.tiles.length > 0 ? this.tileScale : this.hexSize / 16;
+    const px = this.hasTiles ? this.tileScale : this.hexSize / 16;
     const t = this.time0;
     const flicker = 0.9 + Math.sin(t * 8) * 0.07 + Math.sin(t * 14 + 1) * 0.05;
     const sway = Math.sin(t * 5) * 0.7 * px;
@@ -772,11 +830,21 @@ export class WorldMapScene extends Phaser.Scene {
 
   /** Whether a hex is shown. Dev mode can lift the fog for testing; travel rules stay the same. */
   private isVisible(key: string): boolean {
-    return (
-      this.devReveal() || // DEV:
-      isDiscovered(this.save.world, key) ||
-      questRevealed(this.save.quests, this.world, this.save.world).includes(key)
-    );
+    const seen = this.seenNow();
+    return seen.all || seen.keys.has(key);
+  }
+
+  /** The hexes you can see, worked out once for the current progress (and the same object until it changes). */
+  private seenNow(): { all: boolean; keys: ReadonlySet<string> } {
+    const all = this.devReveal(); // DEV:
+    const { world, quests } = this.save;
+    const last = this.seen;
+    if (last && last.world === world && last.quests === quests && last.value.all === all) return last.value;
+    const keys = new Set(world.discovered);
+    for (const key of questRevealed(quests, this.world, world)) keys.add(key);
+    const value = { all, keys };
+    this.seen = { world, quests, value };
+    return value;
   }
 
   // DEV: the map reveal toggle.

@@ -63,8 +63,9 @@ The sections below already describe the target; this list is the to-do for the c
   (biome, herbs, point of interest) is computed on demand from the seed and its coordinates (hash noise, not
   a sequential RNG): biome regions around jittered grid sites that grow with the distance, watchfires one per
   5×5 block, dungeons and merchants by chance with spacing, the old tower in a fixed ring
-  (`WORLD.towerRing`) with land going on behind it. For now the map still ends at `WORLD.radius`. Step 2:
-  draw only the hexes near the player, fog and camera without an edge. Step 3: remove the edge, a difficulty
+  (`WORLD.towerRing`) with land going on behind it. For now the map still ends at `WORLD.radius`. Step 2, built:
+  the map only draws the hexes on screen (made and dropped as the camera moves), the fog follows the camera
+  and firelight is made for fires nearby. Step 3: remove the edge, a difficulty
   formula past the ring table that keeps growing, richer rewards further out, "the deep dark" behind the
   tower. Space is kept for "?" event hexes, bosses and special places. Keep code free of "the outermost
   ring" and of loops over every hex of the world; ask for the hex at (q, r) (`world.hexes.get`,

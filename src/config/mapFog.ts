@@ -98,6 +98,4 @@ export const MAP_FOG = {
   unexploredCover: 0.82,
   /** The fog stops this far (in hexes) beyond the outermost hex; beyond it only background */
   edgeHexes: 0.6,
-  /** The fog sheets reach this far (in hexes) beyond the outermost hex; the part past the edge is covered up */
-  marginHexes: 16,
 } as const;

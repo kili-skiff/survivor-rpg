@@ -88,6 +88,30 @@ export function hexToPixelFlat(h: Hex, size: number): { x: number; y: number } {
   return { x: size * 1.5 * h.q, y: size * Math.sqrt(3) * (h.r + h.q / 2) };
 }
 
+/**
+ * Every hex of a flat-top layout that touches the rectangle from (left, top) to (right, bottom), plus `pad`
+ * hexes all round. Ordered column by column; a few hexes near the corners may lie just outside.
+ */
+export function hexesInRectFlat(
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+  size: number,
+  pad = 1,
+): Hex[] {
+  const out: Hex[] = [];
+  const height = size * Math.sqrt(3);
+  const q0 = Math.floor(left / (size * 1.5)) - pad;
+  const q1 = Math.ceil(right / (size * 1.5)) + pad;
+  for (let q = q0; q <= q1; q++) {
+    const r0 = Math.floor(top / height - q / 2) - pad;
+    const r1 = Math.ceil(bottom / height - q / 2) + pad;
+    for (let r = r0; r <= r1; r++) out.push({ q, r });
+  }
+  return out;
+}
+
 /** The hex under a pixel position in a flat-top layout (inverse of hexToPixelFlat). */
 export function pixelToHexFlat(x: number, y: number, size: number): Hex {
   const q = ((2 / 3) * x) / size;
