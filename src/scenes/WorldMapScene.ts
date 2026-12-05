@@ -747,6 +747,11 @@ export class WorldMapScene extends Phaser.Scene {
     }
   }
 
+  /** An unexplored watchfire shows as a glow only within `WORLD.watchfireGlowRange` of where you stand. */
+  private glowInSight(h: WorldHex): boolean {
+    return hexDistance(h.hex, parseHexKey(this.save.world.position)) <= WORLD.watchfireGlowRange;
+  }
+
   private lightOf(key: string): number {
     return this.light.get(key) ?? 1;
   }
@@ -770,7 +775,7 @@ export class WorldMapScene extends Phaser.Scene {
         this.drawBrazier(g, p.x, p.y, s, flicker, 1);
       } else if (this.isVisible(h.key)) {
         this.drawBrazier(g, p.x, p.y, s, flicker, 0.35);
-      } else {
+      } else if (this.glowInSight(h)) {
         // Seen from afar: only a glow in the dark.
         const glow = 0.5 + Math.sin(t * 2 + h.hex.q * 3) * 0.2;
         for (let i = 0; i < 4; i++)
@@ -1148,7 +1153,7 @@ export class WorldMapScene extends Phaser.Scene {
     const key = hexKey(this.selected);
     const h = this.world.hexes.get(key);
     if (!h || !this.isVisible(key)) {
-      if (h?.poi === 'watchfire') {
+      if (h?.poi === 'watchfire' && this.glowInSight(h)) {
         return {
           title: 'A distant glow',
           detail: 'Something burns out there in the dark. Travel closer to find out what it is.',
