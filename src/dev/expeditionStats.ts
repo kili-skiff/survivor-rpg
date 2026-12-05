@@ -16,7 +16,7 @@ export const DIP_BELOW = 0.3;
 /** ...and the next dip only counts after health was back above this share. */
 export const DIP_RESET = 0.5;
 
-export type FightEnd = 'cleared' | 'fallen';
+export type FightEnd = 'cleared' | 'fallen' | 'fled';
 
 /** One fight of the expedition, as it is kept and printed. */
 export interface FightLog {

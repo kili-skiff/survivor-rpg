@@ -52,8 +52,9 @@ Nest's flame and stays bound to it, so when you fall, the fire takes you back. N
 explaining. The villagers greet you when you wake.
 
 A **Phoenix Feather** does the same without dying: after a won fight it burns up, and you wake in
-the Nest with everything you carried. In the middle of a fight it does nothing; the darkness does
-not let go of you that easily.
+the Nest with everything you carried. It also works in the middle of a fight, but slowly: you
+stand still in its flame for two heartbeats while the darkness keeps coming. Step out of the fire
+and it dies down, and the feather is still yours. The hex you fled stays dark.
 
 ## Embers
 
@@ -87,7 +88,7 @@ The game is built in English first; a German version may follow later.
 | Watchfires       | Wachfeuer              | Old fires: map reveal, rest and fast travel          |
 | Lantern          | Laterne                | Your light and sight radius                          |
 | Sunstone Lantern | Sonnenstein-Laterne    | Highest lantern tier                                 |
-| Phoenix Feather  | Phönixfeder            | Return home after a won fight, away from a watchfire |
+| Phoenix Feather  | Phönixfeder            | Return home: after a won fight away from a watchfire, or mid-fight after standing still in its flame |
 | Weapon Fragment  | Waffenfragment         | Building block for new weapons                       |
 | Star Lily        | Sternlilie             | Rare herb                                            |
 | The Long Night   | Die Lange Nacht        | A season                                             |

@@ -120,9 +120,11 @@ playable in the fight area (e.g. walking up to a shrine), or a mix.
 - **Risk vs. reward:** after every cleared hex you choose to continue or go home. From a lit watchfire
   or next to the village going home is free; from anywhere else it takes a **Phoenix Feather** (built:
   30 embers at the merchant, carry up to 3)
-  (bought with embers), which brings you home with everything you carry. The feather only works
-  between hexes, after a fight is won: once a fight has started there is no way out but winning or
-  falling.
+  (bought with embers), which brings you home with everything you carry. In a fight the feather
+  is a way out too (built): tap it and stand still for 2 seconds (`FEATHER_FLIGHT.channelMs`) while
+  the fight goes on; moving or dashing breaks it off and keeps the feather. If it burns you wake in
+  the village with everything you carry, this fight's herbs too; the hex stays unclear and the
+  expedition is over. Not in the dev arena.
 - **Finds only count once you are home:** weapon fragments and seeds are the things worth bringing
   back, so turning back in time matters.
 - **Health carries over** between hexes; lit watchfires heal you fully.

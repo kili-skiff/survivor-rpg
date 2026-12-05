@@ -65,6 +65,8 @@ export function currentBuild(save: SaveData): ExpeditionBuild | null {
  *   heals you fully and is a waypoint from then on.
  * - Fallen (or given up): the expedition ends, you wake up in the village and lose the loot
  *   (all of it, or what BALANCE.lootKeptOnDeath does not keep).
+ * - Fled (a Phoenix Feather burnt in the fight): one feather is used up, the expedition ends and all its loot,
+ *   this fight's finds included, goes into the stash. The hex is not cleared.
  */
 export function finishFight(
   save: SaveData,
@@ -78,6 +80,26 @@ export function finishFight(
 ): { save: SaveData; report: FightReport } {
   const expedition = save.world.expedition ?? startExpedition(save.world.position);
   const loot = addLoot(expedition.loot, gained);
+
+  if (outcome === 'fled') {
+    const fled: SaveData = {
+      ...save,
+      feathers: Math.max(0, save.feathers - 1),
+      world: { ...applyFightResult(save.world, target, 'fled'), expedition: { ...expedition, loot } },
+    };
+    return {
+      save: endExpeditionAtHome(fled, fled.world),
+      report: {
+        outcome,
+        rested: false,
+        litWatchfire: false,
+        deeds: [],
+        questEmbers: 0,
+        lootKept: loot,
+        lootLost: {},
+      },
+    };
+  }
 
   if (outcome === 'fallen') {
     const kept = lootAfterDeath(loot, BALANCE.lootKeptOnDeath);
@@ -179,6 +201,16 @@ export function homeWay(save: SaveData, deadEnd = false): HomeWay {
   // With no step left to take (`isDeadEnd`) going home is free, so nobody gets stuck.
   if (deadEnd || homeIsFree(save.world)) return 'free';
   return save.feathers > 0 ? 'feather' : 'none';
+}
+
+/** Whether a Phoenix Feather can be burnt in the middle of a fight: only on an expedition, with one in the bag. */
+export function canFleeWithFeather(save: SaveData, onExpedition: boolean): boolean {
+  return onExpedition && save.feathers > 0;
+}
+
+/** Moving further than `FEATHER_FLIGHT.cancelMove` breaks the burning feather off. */
+export function breaksFeather(moveX: number, moveY: number, threshold: number): boolean {
+  return Math.hypot(moveX, moveY) > threshold;
 }
 
 /**

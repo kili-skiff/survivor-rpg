@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { BALANCE, BOONS, CHEST, ELITE, LIGHT } from '../config/balance';
+import { BALANCE, BOONS, CHEST, ELITE, FEATHER_FLIGHT, LIGHT } from '../config/balance';
 import { DEATH } from '../config/death';
 import { DIRECTOR } from '../config/director';
 import { GOALS } from '../config/goals';
@@ -43,7 +43,16 @@ import { GROUND_TEXTURES, GROUND_TILE } from '../config/ground';
 import { parseHexKey } from '../logic/hex';
 import { planHerbBlooms } from '../logic/herbs';
 import { applyBuffs, damageTakenMultiplier } from '../logic/potions';
-import { currentBuild, finishFight, goHome, homeWay, type FightReport, type HomeWay } from '../logic/journey';
+import {
+  breaksFeather,
+  canFleeWithFeather,
+  currentBuild,
+  finishFight,
+  goHome,
+  homeWay,
+  type FightReport,
+  type HomeWay,
+} from '../logic/journey';
 import { loadSave, recordRun, safeStorage, writeSave, type SaveData } from '../logic/save';
 import { loadSettings } from '../logic/settings';
 import type { RunOutcome } from '../logic/segment';
@@ -79,6 +88,7 @@ import { EnemySystem } from '../systems/EnemySystem';
 import { PickupSystem } from '../systems/PickupSystem';
 import { PlayerController } from '../systems/PlayerController';
 import { PlayerHealthBar } from '../systems/PlayerHealthBar';
+import { FeatherFx } from '../systems/FeatherFx';
 import { GroundDecor } from '../systems/GroundDecor';
 import { DECOR_ATLAS, GROUND_PATCHES } from '../config/decor';
 import { PotionSystem } from '../systems/PotionSystem';
@@ -180,6 +190,9 @@ export interface LostBuild extends BuildSummary {
   stats: PlayerStats;
 }
 
+/** From the watchman's middle down to his feet (px), where the burning feather's ring lies */
+const FEATHER_FEET_Y = 16;
+
 /** HP restored by the fallback upgrade when everything is maxed */
 const FULL_LOADOUT_HEAL = 50;
 
@@ -248,6 +261,13 @@ export class GameScene extends Phaser.Scene {
   private endAfterMenu = false;
   /** DEV: "clear area" was pressed; the fight counts as won */
   private devCleared = false;
+  /** A Phoenix Feather can be burnt in this fight (on an expedition, with one in the bag) */
+  private featherReady = false;
+  /** When the feather began to burn (fight clock, ms), or null while none burns */
+  private featherSince: number | null = null;
+  /** Feathers in the bag when the fight began (they cannot change during it) */
+  private featherBag = 0;
+  private featherFx: FeatherFx | null = null;
   /** Embers caught in the earlier fights of this expedition (this fight's come on top) */
   expeditionEmbersBefore = 0;
   /** Embers caught in this fight, with parts of an ember (Greed); `run.embers` is the whole number */
@@ -395,6 +415,10 @@ export class GameScene extends Phaser.Scene {
     // On an expedition the character keeps its build from the previous hex.
     const build = this.hexKey ? currentBuild(saved) : null;
     this.lanternLevel = saved.lanternLevel;
+    this.featherReady = this.hexKey !== null && !this.devArenaOn && canFleeWithFeather(saved, true);
+    this.featherSince = null;
+    this.featherBag = saved.feathers;
+    this.featherFx = new FeatherFx(this);
     this.expeditionEmbersBefore = this.hexKey ? (saved.world.expedition?.embers ?? 0) : 0;
     this.hearthBonus = hearthBonus(saved.hearth);
     this.potions = new PotionSystem(saved.belt, now);
@@ -479,6 +503,8 @@ export class GameScene extends Phaser.Scene {
       this.decor?.destroy();
       this.decor = null;
       this.patches = null;
+      this.featherFx?.destroy();
+      this.featherFx = null;
     });
 
     this.scene.launch('UI');
@@ -876,7 +902,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.devRecorder) return;
     const meter = this.devMeter;
     const fight = this.devRecorder.finish({
-      outcome: outcome === 'cleared' ? 'cleared' : 'fallen',
+      outcome,
       timeSec: time,
       level: this.run.level,
       embers: this.run.embers,
@@ -903,6 +929,70 @@ export class GameScene extends Phaser.Scene {
   // DEV: wins the fight at once (on the next frame), whatever its goal.
   devClearArea(): void {
     if (this.run.alive) this.devCleared = true;
+  }
+
+  // ---------------------------------------------------------------- Phoenix Feather in a fight
+
+  /** How many feathers could be burnt now (0 when none can, e.g. outside an expedition) */
+  featherCount(): number {
+    return this.featherReady ? this.featherBag : 0;
+  }
+
+  /** How far the burning feather is (0..1), or null while none burns */
+  featherProgress(): number | null {
+    return this.featherSince === null ? null : (this.clock - this.featherSince) / FEATHER_FLIGHT.channelMs;
+  }
+
+  private cancelFeather(): void {
+    if (this.featherSince === null) return;
+    this.featherSince = null;
+    this.featherFx?.stop();
+    this.events.emit('feather', 'broken');
+  }
+
+  /**
+   * Starts a feather on the button, breaks it off when he moves, and takes him home once it has burnt.
+   * Returns true when the fight has just ended this way.
+   */
+  private updateFeather(move: { x: number; y: number }, dt: number): boolean {
+    const pressed = this.controls.consume('feather');
+    if (this.featherSince === null) {
+      if (pressed && this.featherReady && this.featherCount() > 0) {
+        this.featherSince = this.clock;
+        this.events.emit('feather', 'burning');
+      }
+      return false;
+    }
+    if (breaksFeather(move.x, move.y, FEATHER_FLIGHT.cancelMove)) {
+      this.cancelFeather();
+      return false;
+    }
+    const progress = this.featherProgress() ?? 0;
+    const feet = { x: this.player.x, y: this.player.y + FEATHER_FEET_Y };
+    this.featherFx?.update(feet.x, feet.y, progress, dt);
+    if (progress < 1) return false;
+    this.featherSince = null;
+    this.featherFx?.burst(feet.x, feet.y);
+    this.endRun('fled');
+    return true;
+  }
+
+  /** The feather has burnt: a moment of fire and light, then he wakes up in the village with all he carried. */
+  private flyHome(before: SaveData, after: SaveData): void {
+    this.events.emit('feather', 'done');
+    expeditionHome(); // DEV: expedition stats
+    const cam = this.cameras.main;
+    cam.flash(260, 255, 200, 140);
+    this.time.delayedCall(320, () => {
+      cam.fadeOut(420, 8, 6, 12);
+      cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        this.scene.stop('UI');
+        const data: VillageSceneData = {
+          arrival: { reason: 'returned', kept: lootGained(before.stash, after.stash), lost: {} },
+        };
+        this.scene.start('Village', data);
+      });
+    });
   }
 
   giveUp(): void {
@@ -983,7 +1073,10 @@ export class GameScene extends Phaser.Scene {
     this.devRecorder?.sample(dt, this.enemies.group.countActive(true), this.run.hp, this.run.stats.maxHp);
     if (this.potions.update()) this.refreshStats();
     // DEV: the autopilot kites like a player (for measuring a ring); otherwise the controls steer.
-    const move = this.devAutopilotMove() ?? { x: this.controls.moveX, y: this.controls.moveY };
+    let move = this.devAutopilotMove() ?? { x: this.controls.moveX, y: this.controls.moveY };
+    if (this.updateFeather(move, dt)) return;
+    // While a feather burns he stands still.
+    if (this.featherSince !== null) move = { x: 0, y: 0 };
     this.player.update(move.x, move.y, this.run.stats.moveSpeed, this.enemies);
     this.healthBar.update(this.player.x, this.player.y, this.run.hp / this.run.stats.maxHp);
     this.updateGround();
@@ -1071,6 +1164,8 @@ export class GameScene extends Phaser.Scene {
   private handleSkillInput(): void {
     const { controls } = this;
     if (controls.consume('dash') && this.clock >= this.skillReadyAt.dash) {
+      // A dash breaks off a burning feather, like walking does.
+      this.cancelFeather();
       this.player.startDash(this.skillStats.dash, controls.moveX, controls.moveY);
       this.skillReadyAt.dash = this.clock + this.skillStats.dash.cooldown;
     }
@@ -1396,6 +1491,8 @@ export class GameScene extends Phaser.Scene {
     }
     this.run.alive = false;
     this.run.outcome = outcome;
+    // A feather that was still burning goes out with the fight (it stays in the bag unless it burnt).
+    if (outcome !== 'fled') this.cancelFeather();
     this.player.stop();
     this.physics.pause();
 
@@ -1462,6 +1559,10 @@ export class GameScene extends Phaser.Scene {
     };
     this.endInfo = info;
     this.controls.reset();
+    if (outcome === 'fled') {
+      this.flyHome(before, finalSave);
+      return;
+    }
     if (outcome === 'fallen') {
       // The result is saved already; he falls, the lantern goes out, then the result screen opens.
       this.player.showDefeated();

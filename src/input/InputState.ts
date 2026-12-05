@@ -3,7 +3,7 @@
 
 import type { PotionId } from '../config/types';
 
-export type Action = 'dash' | 'nova' | 'pause' | `drink:${PotionId}`;
+export type Action = 'dash' | 'nova' | 'pause' | 'feather' | `drink:${PotionId}`;
 
 export class InputState {
   /** Movement direction, length 0..1 */

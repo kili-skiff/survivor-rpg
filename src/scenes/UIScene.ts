@@ -54,6 +54,9 @@ const SURGE_COLOR = 0xff6a6a;
 /** How long "Give up" must be held, so a stray tap never ends the expedition (ms) */
 const GIVE_UP_HOLD_MS = 1000;
 
+/** The Phoenix Feather's flame colour */
+const FEATHER_COLOR = 0xf97316;
+
 type OverlayKind = 'none' | 'levelup' | 'pause' | 'runend' | 'chest';
 
 /** Every upgrade icon, for the spinning reels of a treasure chest */
@@ -98,6 +101,8 @@ export class UIScene extends Phaser.Scene {
   private devDamageBox: DevDamageBox | null = null; // DEV: the damage meter on the right
   private skillButtons: SkillButton[] = [];
   private potionButtons: PotionButton[] = [];
+  /** The Phoenix Feather: flies home mid-fight; only there on an expedition with a feather in the bag */
+  private featherButton: Omit<PotionButton, 'id'> | null = null;
   private loadoutIcons: Phaser.GameObjects.GameObject[] = [];
   /** DEV: left edge of the dev panel, and where the icon rows end (set by the layout) */
   private devPanelLeft = 0;
@@ -149,6 +154,7 @@ export class UIScene extends Phaser.Scene {
     this.hintSlots.clear();
     this.skillButtons = [];
     this.potionButtons = [];
+    this.featherButton = null;
     this.loadoutIcons = [];
     this.loadoutSignature = '';
     this.overlay = [];
@@ -212,6 +218,8 @@ export class UIScene extends Phaser.Scene {
       this.createPotionButton(id, this.isTouch ? POTIONS[id].short : `${POTIONS[id].short} · ${i + 1}`),
     );
 
+    if (this.gs.featherCount() > 0) this.createFeatherButton(this.isTouch ? 'Home' : 'Home · F');
+
     this.dying = false;
     this.cameras.main.setAlpha(1);
     this.setupKeyboard();
@@ -227,6 +235,7 @@ export class UIScene extends Phaser.Scene {
     this.gs.events.on('chestdrop', this.onChestDrop, this);
     this.gs.events.on('surge', this.onSurge, this);
     this.gs.events.on('firefound', this.onFireFound, this);
+    this.gs.events.on('feather', this.onFeather, this);
     this.game.events.on(Phaser.Core.Events.HIDDEN, this.onHidden, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
@@ -238,6 +247,7 @@ export class UIScene extends Phaser.Scene {
       this.gs.events.off('chestdrop', this.onChestDrop, this);
       this.gs.events.off('surge', this.onSurge, this);
       this.gs.events.off('firefound', this.onFireFound, this);
+      this.gs.events.off('feather', this.onFeather, this);
       this.game.events.off(Phaser.Core.Events.HIDDEN, this.onHidden, this);
     });
 
@@ -264,6 +274,7 @@ export class UIScene extends Phaser.Scene {
     kb.on('keydown-Q', () => this.overlayKind === 'none' && this.controls.press('dash'));
     kb.on('keydown-E', () => this.overlayKind === 'none' && this.controls.press('nova'));
     kb.on('keydown-ENTER', () => this.onConfirmKey(null));
+    kb.on('keydown-F', () => this.burnFeather());
     kb.on('keydown-P', () => this.togglePause());
     kb.on('keydown-ESC', () => this.togglePause());
     kb.on('keydown-ONE', () => this.onNumberKey(0));
@@ -358,6 +369,42 @@ export class UIScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(2);
     this.potionButtons.push({ id, icon, label: labelText, count, x: 0, y: 0, r: 24 });
+  }
+
+  private createFeatherButton(label: string): void {
+    const icon = this.add.image(0, 0, 'icon-feather');
+    icon.setInteractive({
+      hitArea: new Phaser.Geom.Circle(
+        icon.width / 2,
+        icon.height / 2,
+        Math.max(icon.width, icon.height) * 0.7,
+      ),
+      hitAreaCallback: Phaser.Geom.Circle.Contains,
+      useHandCursor: true,
+    });
+    icon.on('pointerdown', () => this.burnFeather());
+    const style = {
+      fontFamily: FONT,
+      fontStyle: 'bold',
+      color: '#ffffff',
+      stroke: '#000000',
+      strokeThickness: 3,
+    };
+    const labelText = this.add.text(0, 0, label, { ...style, fontSize: '11px' }).setOrigin(0.5, 0);
+    const count = this.add
+      .text(0, 0, '', { ...style, fontSize: '12px' })
+      .setOrigin(0.5)
+      .setDepth(2);
+    this.featherButton = { icon, label: labelText, count, x: 0, y: 0, r: 24 };
+  }
+
+  private burnFeather(): void {
+    if (this.featherButton && this.overlayKind === 'none') this.controls.press('feather');
+  }
+
+  private onFeather(state: 'burning' | 'broken' | 'done'): void {
+    if (state === 'burning') this.showHint('Stand still — moving cancels', FEATHER_COLOR);
+    else if (state === 'broken') this.showHint('Feather kept', 0xd4d4d8);
   }
 
   private drinkPotion(id: PotionId): void {
@@ -473,6 +520,17 @@ export class UIScene extends Phaser.Scene {
       p.label.setFontSize(Math.round(11 * u)).setPosition(p.x, p.y + potionR + 3 * u);
       p.count.setFontSize(Math.round(13 * u)).setPosition(p.x + potionR * 0.85, p.y - potionR * 0.85);
     });
+    // The feather tops the potion column.
+    const f = this.featherButton;
+    if (f) {
+      const i = this.potionButtons.length;
+      f.r = potionR;
+      f.x = potionX;
+      f.y = bottom - potionLabel - potionR - i * (potionR * 2 + potionLabel + 8 * u);
+      f.icon.setPosition(f.x, f.y).setDisplaySize(potionR * 1.25, potionR * 1.25);
+      f.label.setFontSize(Math.round(11 * u)).setPosition(f.x, f.y + potionR + 3 * u);
+      f.count.setFontSize(Math.round(13 * u)).setPosition(f.x + potionR * 0.85, f.y - potionR * 0.85);
+    }
     this.loadoutSignature = '';
   }
 
@@ -577,6 +635,22 @@ export class UIScene extends Phaser.Scene {
       p.icon.setAlpha(count > 0 ? 1 : 0.3);
       p.label.setAlpha(count > 0 ? 1 : 0.5);
       p.count.setText(`×${count}`).setColor(count > 0 ? '#ffffff' : '#71717a');
+    }
+
+    // Phoenix Feather: a ring fills while it burns.
+    const f = this.featherButton;
+    if (f) {
+      const progress = this.gs.featherProgress();
+      g.fillStyle(0x000000, 0.45).fillCircle(f.x, f.y, f.r);
+      g.lineStyle(2 * u, FEATHER_COLOR, 0.8).strokeCircle(f.x, f.y, f.r);
+      if (progress !== null) {
+        g.fillStyle(FEATHER_COLOR, 0.25).fillCircle(f.x, f.y, f.r);
+        g.lineStyle(4 * u, FEATHER_COLOR, 1);
+        g.beginPath();
+        g.arc(f.x, f.y, f.r + 4 * u, -Math.PI / 2, -Math.PI / 2 + Math.min(1, progress) * Math.PI * 2, false);
+        g.strokePath();
+      }
+      f.count.setText(`×${this.gs.featherCount()}`);
     }
 
     // Joystick

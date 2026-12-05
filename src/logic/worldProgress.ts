@@ -159,7 +159,8 @@ export function walkTo(progress: WorldProgress, target: Hex): WorldProgress {
 
 /** Applies the result of a fight in `target`: cleared moves you there, falling sends you home. */
 export function applyFightResult(progress: WorldProgress, target: Hex, outcome: RunOutcome): WorldProgress {
-  if (outcome === 'fallen') return { ...progress, position: hexKey(ORIGIN) };
+  // Fallen or fled: back in the village, and the hex stays as it was.
+  if (outcome !== 'cleared') return { ...progress, position: hexKey(ORIGIN) };
   const key = hexKey(target);
   const cleared = progress.cleared.includes(key) ? progress.cleared : [...progress.cleared, key];
   return reveal({ ...progress, position: key, cleared }, target);
