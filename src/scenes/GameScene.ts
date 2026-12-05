@@ -191,7 +191,7 @@ export interface LostBuild extends BuildSummary {
 }
 
 /** From the watchman's middle down to his feet, as a share of his sprite's height: where the feather's ring lies */
-const FEATHER_FEET = 0.42;
+const FEATHER_FEET = 0.46;
 
 /** HP restored by the fallback upgrade when everything is maxed */
 const FULL_LOADOUT_HEAL = 50;
@@ -1311,6 +1311,8 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.herbs.interrupt();
+    // A hit breaks a burning feather off, like moving; the feather is kept.
+    this.cancelFeather();
     const thorns = this.run.stats.thorns;
     if (thorns > 0) this.enemies.damage(e, thorns, 0, 0, '#a3e635');
     const dmg = damageAfterArmor(e.damage, this.run.stats.armor) * damageTakenMultiplier(this.potions.active);

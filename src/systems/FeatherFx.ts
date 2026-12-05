@@ -66,7 +66,7 @@ export class FeatherFx {
     }
     const g = this.ring.clear();
     const rx = 24;
-    const ry = 10;
+    const ry = 9;
     // A glowing disc on the ground under him, and a dim track the ring fills along.
     g.fillStyle(0xff8a30, 0.12 + 0.2 * p).fillEllipse(x, y, rx * 2, ry * 2);
     g.lineStyle(5, 0x000000, 0.45).strokeEllipse(x, y, rx * 2, ry * 2);
