@@ -8,10 +8,10 @@ import { hexKey, ORIGIN } from './hex';
 import { finishFight } from './journey';
 import { emptySave, migrate, type SaveData } from './save';
 import { computePlayerStats, createStartLoadout } from './stats';
-import { generateWorld, type World } from './worldgen';
+import { allHexes, generateWorld, type World } from './worldgen';
 
 const world: World = generateWorld('deeds-test', 1);
-const hexes = [...world.hexes.values()];
+const hexes = [...allHexes(world)];
 const inRing = (ring: number) => hexes.find((h) => h.ring === ring && !h.poi)!;
 
 function build(hp = 40): ExpeditionBuild {
@@ -41,7 +41,7 @@ describe('deeds', () => {
 
   it('earns watchfire and tower deeds from the saved progress', () => {
     const base = emptySave();
-    const fires = [...world.hexes.values()].filter((h) => h.poi === 'watchfire').map((h) => h.key);
+    const fires = [...allHexes(world)].filter((h) => h.poi === 'watchfire').map((h) => h.key);
     const save: SaveData = {
       ...base,
       world: { ...base.world, litWatchfires: fires.slice(0, 5) },

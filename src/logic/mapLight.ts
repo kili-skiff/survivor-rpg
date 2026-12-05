@@ -22,8 +22,9 @@ export function brightHexes(world: World, progress: WorldProgress): Set<string> 
   addWithRing(hexKey(ORIGIN));
   for (const key of progress.litWatchfires) addWithRing(key);
   for (const key of progress.expedition?.cleared ?? []) bright.add(key);
-  for (const h of world.hexes.values()) {
-    if (travelKind(world, progress, h.hex) === 'teleport') bright.add(h.key);
+  // Teleports only ever go between the village and lit watchfires.
+  for (const key of [hexKey(ORIGIN), ...progress.litWatchfires]) {
+    if (travelKind(world, progress, parseHexKey(key)) === 'teleport') bright.add(key);
   }
   return bright;
 }

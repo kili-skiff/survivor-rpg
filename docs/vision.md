@@ -45,7 +45,9 @@ The sections below already describe the target; this list is the to-do for the c
 - **Distance means danger:** rings further out are harder and hold rarer rewards.
 - **Biomes** (e.g. forest, swamp, mountains) decide which enemies and herbs appear in a hex.
 - Biomes form **large regions** of many hexes. Every biome has a region right next to the village,
-  so every common herb can be found early; further out the regions get larger.
+  so every common herb can be found early. Further out the regions repeat, but neighbouring regions always
+  differ, so a walk outwards leads from one biome into the next; and the further out, the larger (and
+  stranger) the regions get. Biomes are data (`BIOMES` in `config/world.ts`), so new ones slot in.
 - Later: **special biomes** that only appear far out (only as outer regions, from a minimum ring),
   with their own enemies and herbs, as a reason to travel further.
 - **Fog of war:** unexplored hexes are hidden.
@@ -54,15 +56,19 @@ The sections below already describe the target; this list is the to-do for the c
 - **Hexes reset after an expedition:** a hex cleared on an expedition is used up (it stays lit on the
   map while the rest is dimmed) and can be walked through without a fight; when you return home everything fills again.
 - **Waypoints are lit watchfires.** You rest and heal there, travel between lit watchfires and the
-  village, and can start expeditions from them (built: camps are gone, about 13 watchfires, one on the
-  road and two in every direction). A watchfire reveals the land around it
+  village, and can start expeditions from them (built: camps are gone; one watchfire on the road to
+  the tower, then about one per 25 hexes, spread evenly over the land). A watchfire reveals the land around it
   on the map, but hexes stay dark in a fight: watchfires give orientation, not protection.
-- **Later: an endless map.** The grid has no edge, and the map is already a pure function of the seed, so it
-  can be made lazily: every hex (biome, points of interest, goal) is computed on demand from the seed and its
-  coordinates (hash noise, not a sequential RNG), and only hexes near the player are drawn. Needs: biome
-  regions from noise, points of interest placed per grid cell, a difficulty formula instead of the ring
-  table, and the old tower as a milestone at a fixed distance instead of "the edge". Until then keep code
-  free of "the outermost ring" and of loops over every hex of the world; ask for the hex at (q, r).
+- **An endless map** (being built in three steps). Step 1, built: the map is made lazily, every hex
+  (biome, herbs, point of interest) is computed on demand from the seed and its coordinates (hash noise, not
+  a sequential RNG): biome regions around jittered grid sites that grow with the distance, watchfires one per
+  5×5 block, dungeons and merchants by chance with spacing, the old tower in a fixed ring
+  (`WORLD.towerRing`) with land going on behind it. For now the map still ends at `WORLD.radius`. Step 2:
+  draw only the hexes near the player, fog and camera without an edge. Step 3: remove the edge, a difficulty
+  formula past the ring table that keeps growing, richer rewards further out, "the deep dark" behind the
+  tower. Space is kept for "?" event hexes, bosses and special places. Keep code free of "the outermost
+  ring" and of loops over every hex of the world; ask for the hex at (q, r) (`world.hexes.get`,
+  `hexesNear`).
 - **A large map:** one map per season (from a seed), about 8–10 rings (217–331 hexes). Lit watchfires
   stay lit for the whole season, so a season feels like a campaign over weeks. To keep a big map from
   feeling empty or like a chore:

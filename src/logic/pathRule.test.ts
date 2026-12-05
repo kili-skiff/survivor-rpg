@@ -14,7 +14,7 @@ import {
 import { emptySave, migrate, SAVE_VERSION, type SaveData } from './save';
 import { createStartLoadout } from './stats';
 import { blockedBecause, isDeadEnd, lightWatchfire, travelKind, walkTo } from './worldProgress';
-import { generateWorld } from './worldgen';
+import { allHexes, generateWorld } from './worldgen';
 
 const world = generateWorld('path-rule-test', 1);
 const build = { level: 3, xp: 0, hp: 40, loadout: createStartLoadout('bolt') };
@@ -129,8 +129,8 @@ describe('travelKind with the dark closing behind you', () => {
 
 describe('a dead end', () => {
   it('has no step left and makes the way home free, without a Phoenix Feather', () => {
-    const rim = [...world.hexes.values()].find(
-      (h) => h.ring === Math.max(...[...world.hexes.values()].map((x) => x.ring)),
+    const rim = [...allHexes(world)].find(
+      (h) => h.ring === Math.max(...[...allHexes(world)].map((x) => x.ring)),
     )!;
     const progress = { ...walkTo(emptySave().world, rim.hex), expedition: startExpedition(rim.key) };
     expect(isDeadEnd(world, progress)).toBe(true);
@@ -151,8 +151,9 @@ describe('a dead end', () => {
 
 describe('the map light', () => {
   it('lights the way ahead and not the way back', () => {
+    // Not onto a watchfire: lit, it would light the ring around it.
     const first = hexNeighbors(ORIGIN)[0];
-    const second = around(first).out[0];
+    const second = around(first).out.find((h) => world.hexes.get(hexKey(h))?.poi !== 'watchfire')!;
     const save = win(win(emptySave(), first), second);
     const bright = brightHexes(world, save.world);
     for (const n of around(second).out) expect(bright.has(hexKey(n))).toBe(true);

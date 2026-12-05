@@ -47,7 +47,7 @@ import { GOALS } from '../config/goals';
 import { goalLabel } from '../logic/goals';
 import { REWARDS } from '../config/rewards';
 import { rewardLabel } from '../logic/rewards';
-import { seasonWorld, segmentForHex, type World, type WorldHex } from '../logic/worldgen';
+import { allHexes, seasonWorld, segmentForHex, type World, type WorldHex } from '../logic/worldgen';
 import { jumpTo, toggleAllWatchfires } from '../dev/devLogic'; // DEV:
 import { cyclePathDev, loadPathDev } from '../dev/devPath'; // DEV:
 import { sidewaysLimit } from '../logic/pathRule';
@@ -200,7 +200,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.cameras.main.ignore(this.questArrows);
     if (this.textures.exists(TILESET.key)) {
       // Back to front, so trees and mountains overlap the hexes behind them.
-      const byRow = [...this.world.hexes.values()].sort(
+      const byRow = [...allHexes(this.world)].sort(
         (a, b) => hexToPixelFlat(a.hex, 1).y - hexToPixelFlat(b.hex, 1).y,
       );
       for (const h of byRow) {
@@ -210,7 +210,7 @@ export class WorldMapScene extends Phaser.Scene {
         this.tiles.push({ hex: h, image });
       }
     }
-    for (const h of this.world.hexes.values()) {
+    for (const h of allHexes(this.world)) {
       // Points of interest with their own tile need no glyph.
       // Watchfires are drawn as fires; points of interest with their own tile need no glyph.
       if (!h.poi || h.poi === 'watchfire' || (this.tiles.length > 0 && POI_TILES[h.poi] !== undefined))
@@ -228,7 +228,7 @@ export class WorldMapScene extends Phaser.Scene {
         .setDepth(0.3);
       this.poiLabels.push({ hex: h, text });
     }
-    for (const h of this.world.hexes.values()) {
+    for (const h of allHexes(this.world)) {
       if (!h.herbs) continue;
       const icon = this.add
         .image(0, 0, 'herb')
@@ -237,7 +237,7 @@ export class WorldMapScene extends Phaser.Scene {
         .setDepth(0.3);
       this.herbIcons.push({ hex: h, icon });
     }
-    for (const h of this.world.hexes.values()) {
+    for (const h of allHexes(this.world)) {
       // No fight in the village, and the tower is sealed.
       if (h.poi === 'village' || h.poi === 'tower') continue;
       // Below the fog, like the tiles they sit on.
@@ -247,7 +247,7 @@ export class WorldMapScene extends Phaser.Scene {
     }
     this.fog = new MapFog(
       this,
-      [...this.world.hexes.values()].filter((h) => h.poi === 'watchfire').map((h) => h.key),
+      [...allHexes(this.world)].filter((h) => h.poi === 'watchfire').map((h) => h.key),
       hexKey(ORIGIN),
     );
     // The watchman stands on the map, or the placeholder when the sprite sheet is missing.
@@ -413,7 +413,7 @@ export class WorldMapScene extends Phaser.Scene {
   private layoutFog(): void {
     const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     const fires = new Map<string, { x: number; y: number }>();
-    for (const h of this.world.hexes.values()) {
+    for (const h of allHexes(this.world)) {
       const p = hexToPixelFlat(h.hex, this.hexSize);
       bounds.minX = Math.min(bounds.minX, p.x);
       bounds.minY = Math.min(bounds.minY, p.y);
@@ -481,7 +481,7 @@ export class WorldMapScene extends Phaser.Scene {
     g.clear();
     const unexplored: { x: number; y: number }[] = [];
 
-    for (const h of this.world.hexes.values()) {
+    for (const h of allHexes(this.world)) {
       const p = hexToPixelFlat(h.hex, this.hexSize);
       const discovered = this.isVisible(h.key);
       if (!discovered) {
@@ -647,7 +647,7 @@ export class WorldMapScene extends Phaser.Scene {
     }
     const step = deltaSec / MAP_FOG.dim.fadeSec;
     const reveal = this.devReveal(); // DEV: "fog off" shows every tile at full brightness.
-    for (const key of this.world.hexes.keys()) {
+    for (const { key } of allHexes(this.world)) {
       const target = reveal || this.bright.has(key) ? 1 : 0;
       const now = this.light.get(key) ?? target;
       this.light.set(key, now < target ? Math.min(target, now + step) : Math.max(target, now - step));
@@ -667,7 +667,7 @@ export class WorldMapScene extends Phaser.Scene {
     g.clear();
     const s = this.hexSize;
     const t = this.time0;
-    for (const h of this.world.hexes.values()) {
+    for (const h of allHexes(this.world)) {
       if (h.poi !== 'watchfire') continue;
       const p = hexToPixelFlat(h.hex, s);
       const flicker = 0.85 + Math.sin(t * 7 + h.hex.q) * 0.08 + Math.sin(t * 13 + h.hex.r) * 0.07;
@@ -944,7 +944,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   // DEV: lights every watchfire (they become waypoints), or puts them all out again.
   private devFiresButton(x: number, y: number): void {
-    const fires = [...this.world.hexes.values()].filter((h) => h.poi === 'watchfire');
+    const fires = [...allHexes(this.world)].filter((h) => h.poi === 'watchfire');
     const allLit = fires.every((h) => isLit(this.save.world, h.key));
     const label = allLit ? 'DEV  fires out' : 'DEV  light fires';
     const t = this.text(x, y, label, 12, devButtonStyle(this.u, allLit)).setOrigin(1, 0);

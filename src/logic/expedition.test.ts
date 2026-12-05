@@ -16,7 +16,7 @@ import { acceptFireQuest, freshQuests } from './quests';
 import { finishFight, returnHome, teleport, walkHome, walkThrough } from './journey';
 import { emptySave, migrate, type SaveData } from './save';
 import { computePlayerStats, createStartLoadout } from './stats';
-import { generateWorld, type World } from './worldgen';
+import { allHexes, generateWorld, type World } from './worldgen';
 import { isLit, isUsedUp, travelKind } from './worldProgress';
 
 const world: World = generateWorld('expedition-test', 1);
@@ -159,7 +159,7 @@ describe('expeditions', () => {
   });
 
   it('lights a watchfire when its hex is cleared', () => {
-    const fire = [...world.hexes.values()].find((h) => h.poi === 'watchfire')!;
+    const fire = [...allHexes(world)].find((h) => h.poi === 'watchfire')!;
     const { save, report } = finishFight(emptySave(), world, fire.hex, 'cleared', build(), {});
     expect(report.litWatchfire).toBe(true);
     expect(save.world.litWatchfires).toEqual([fire.key]);
@@ -192,7 +192,7 @@ describe('expeditions', () => {
 });
 
 describe('watchfire quest reward', () => {
-  const fire = [...world.hexes.values()].find((h) => h.poi === 'watchfire')!;
+  const fire = [...allHexes(world)].find((h) => h.poi === 'watchfire')!;
 
   it('makes the quest ready when the first watchfire is lit; the embers wait at the elder', () => {
     const active = { ...emptySave(), quests: acceptFireQuest(freshQuests()) };
