@@ -95,20 +95,20 @@ describe('hex', () => {
 
 describe('world generation', () => {
   it('produces the same world for the same seed', () => {
-    const a = generateWorld('seed-a', 1);
-    const b = generateWorld('seed-a', 1);
+    const a = generateWorld('seed-a', 1, 8);
+    const b = generateWorld('seed-a', 1, 8);
     expect([...allHexes(a)]).toEqual([...allHexes(b)]);
   });
 
   it('changes with seed or generator version', () => {
-    const a = JSON.stringify([...allHexes(generateWorld('seed-a', 1))]);
-    expect(JSON.stringify([...allHexes(generateWorld('seed-b', 1))])).not.toBe(a);
-    expect(JSON.stringify([...allHexes(generateWorld('seed-a', 2))])).not.toBe(a);
+    const a = JSON.stringify([...allHexes(generateWorld('seed-a', 1, 8))]);
+    expect(JSON.stringify([...allHexes(generateWorld('seed-b', 1, 8))])).not.toBe(a);
+    expect(JSON.stringify([...allHexes(generateWorld('seed-a', 2, 8))])).not.toBe(a);
   });
 
   it('has the village in the centre and respects POI rings', () => {
     for (let s = 0; s < 20; s++) {
-      const world = generateWorld(`seed-${s}`, 1);
+      const world = generateWorld(`seed-${s}`, 1, 8);
       expect(world.hexes.get('0,0')?.poi).toBe('village');
       for (const h of allHexes(world)) {
         if (h.poi && h.poi !== 'village') expect(h.ring).toBeGreaterThanOrEqual(POIS[h.poi].minRing);
@@ -120,7 +120,7 @@ describe('world generation', () => {
 
   it('grows every biome close to the village and again further out', () => {
     for (let s = 0; s < 30; s++) {
-      const hexes = [...allHexes(generateWorld(`seed-${s}`, SEASON.generatorVersion))];
+      const hexes = [...allHexes(generateWorld(`seed-${s}`, SEASON.generatorVersion, 8))];
       const near = new Set(
         hexes.filter((h) => h.ring >= 1 && h.ring <= WORLD.innerRegionRing).map((h) => h.biome),
       );
@@ -134,7 +134,7 @@ describe('world generation', () => {
 
   it('keeps the first ring around the village quiet: no herbs and no points of interest', () => {
     for (let s = 0; s < 30; s++) {
-      const first = [...allHexes(generateWorld(`seed-${s}`, SEASON.generatorVersion))].filter(
+      const first = [...allHexes(generateWorld(`seed-${s}`, SEASON.generatorVersion, 8))].filter(
         (h) => h.ring > 0 && h.ring < WORLD.herbMinRing,
       );
       expect(first.length).toBeGreaterThan(0);
@@ -147,7 +147,7 @@ describe('world generation', () => {
 
   it('grows herbs only on some hexes, but every herb near the village', () => {
     for (let s = 0; s < 30; s++) {
-      const hexes = [...allHexes(generateWorld(`seed-${s}`, SEASON.generatorVersion))];
+      const hexes = [...allHexes(generateWorld(`seed-${s}`, SEASON.generatorVersion, 8))];
       const share = hexes.filter((h) => h.herbs).length / hexes.length;
       expect(share).toBeGreaterThan(WORLD.herbHexShare - 0.12);
       expect(share).toBeLessThan(WORLD.herbHexShare + 0.12);
@@ -165,7 +165,7 @@ describe('world generation', () => {
 
   it('places one tower in its ring and a watchfire near the village towards it', () => {
     for (let s = 0; s < 30; s++) {
-      const world = generateWorld(`seed-${s}`, SEASON.generatorVersion);
+      const world = generateWorld(`seed-${s}`, SEASON.generatorVersion, 8);
       const towers = [...allHexes(world)].filter((h) => h.poi === 'tower');
       expect(towers.map((h) => h.key)).toEqual([world.tower]);
       expect(towers[0].ring).toBe(WORLD.towerRing);
@@ -239,7 +239,7 @@ describe('world generation', () => {
   });
 
   it('lights a watchfire once and reveals the land around it', () => {
-    const fire = [...allHexes(generateWorld(SEASON.seed, SEASON.generatorVersion))].find(
+    const fire = [...allHexes(generateWorld(SEASON.seed, SEASON.generatorVersion, 8))].find(
       (h) => h.poi === 'watchfire',
     )!;
     const fresh = createWorldProgress(1, 1);
@@ -253,7 +253,7 @@ describe('world generation', () => {
 
   it('spreads points of interest out', () => {
     for (let s = 0; s < 30; s++) {
-      const pois = [...allHexes(generateWorld(`seed-${s}`, SEASON.generatorVersion))].filter((h) => h.poi);
+      const pois = [...allHexes(generateWorld(`seed-${s}`, SEASON.generatorVersion, 8))].filter((h) => h.poi);
       for (const a of pois) {
         for (const b of pois) {
           if (a === b) continue;
@@ -266,7 +266,7 @@ describe('world generation', () => {
   });
 
   it('gives fights without herbs no herb plan', () => {
-    const world = generateWorld(SEASON.seed, SEASON.generatorVersion);
+    const world = generateWorld(SEASON.seed, SEASON.generatorVersion, 8);
     const empty = [...allHexes(world)].find((h) => h.ring > 0 && !h.herbs)!;
     const herbal = [...allHexes(world)].find((h) => h.herbs)!;
     expect(segmentForHex(empty).herbs).toBeNull();
@@ -274,7 +274,7 @@ describe('world generation', () => {
   });
 
   it('forms biome regions of several connected hexes', () => {
-    const world = generateWorld(SEASON.seed, SEASON.generatorVersion);
+    const world = generateWorld(SEASON.seed, SEASON.generatorVersion, 8);
     let lonely = 0;
     for (const h of allHexes(world)) {
       if (h.ring === 0) continue;
@@ -286,10 +286,10 @@ describe('world generation', () => {
   });
 
   it('makes outer segments longer and harder', () => {
-    const world = generateWorld(SEASON.seed, SEASON.generatorVersion);
+    const world = generateWorld(SEASON.seed, SEASON.generatorVersion, 8);
     const byRing = (ring: number) => [...allHexes(world)].find((h) => h.ring === ring)!;
     const near = segmentForHex(byRing(1));
-    const far = segmentForHex(byRing(WORLD.radius));
+    const far = segmentForHex(byRing(8));
     expect(far.durationSec).toBeGreaterThan(near.durationSec);
     expect(far.difficultyOffsetSec).toBeGreaterThan(near.difficultyOffsetSec);
     expect(far.durationSec).toBeLessThanOrEqual(WORLD.maxDurationSec);
@@ -297,7 +297,7 @@ describe('world generation', () => {
 });
 
 describe('world progress', () => {
-  const world = generateWorld('test', 1);
+  const world = generateWorld('test', 1, 8);
   const fresh = createWorldProgress(1, 1);
   const east = { q: 1, r: 0 };
 
@@ -348,7 +348,7 @@ describe('save version 3', () => {
 
 describe('segments of hexes', () => {
   it('carry the biome of their hex, which picks the ground tile', () => {
-    const w = generateWorld('segment-biome', 1);
+    const w = generateWorld('segment-biome', 1, 8);
     for (const h of [...allHexes(w)].slice(0, 40)) expect(segmentForHex(h).biome).toBe(h.biome);
   });
 });

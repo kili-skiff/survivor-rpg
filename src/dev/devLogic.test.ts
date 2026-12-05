@@ -27,7 +27,7 @@ describe('dev helpers', () => {
     for (const id of Object.keys(HERBS)) expect(stash[id]).toBeGreaterThanOrEqual(5);
   });
 
-  const world = generateWorld(SEASON.seed, SEASON.generatorVersion);
+  const world = generateWorld(SEASON.seed, SEASON.generatorVersion, 8);
 
   it('jumps to any hex and reveals its neighbours', () => {
     const plain = [...allHexes(world)].find((h) => h.ring === 4 && !h.poi)!;
@@ -206,7 +206,7 @@ describe('random build', () => {
 describe('dev: all watchfires', () => {
   it('lights every watchfire and puts them all out again', async () => {
     const { toggleAllWatchfires } = await import('./devLogic');
-    const world = generateWorld(SEASON.seed, SEASON.generatorVersion);
+    const world = generateWorld(SEASON.seed, SEASON.generatorVersion, 8);
     const fires = [...allHexes(world)].filter((h) => h.poi === 'watchfire').map((h) => h.key);
     const lit = toggleAllWatchfires(world, emptySave());
     expect([...lit.world.litWatchfires].sort()).toEqual([...fires].sort());

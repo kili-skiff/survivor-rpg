@@ -7,6 +7,9 @@ export type DeedId =
   | 'ring4'
   | 'ring6'
   | 'ring8'
+  | 'deepDark'
+  | 'ring16'
+  | 'ring24'
   | 'firstWatchfire'
   | 'twoWatchfires'
   | 'fiveWatchfires'
@@ -57,10 +60,31 @@ export const DEEDS: readonly DeedDef[] = [
   },
   {
     id: 'ring8',
-    name: 'Edge of the World',
-    description: 'Reach ring 8, where the old tower stands.',
+    name: "Tower's Shadow",
+    description: 'Reach ring 8, where the tower stands.',
     condition: { kind: 'ring', ring: 8 },
     embers: 100,
+  },
+  {
+    id: 'deepDark',
+    name: 'Into the Deep Dark',
+    description: 'Step into the deep dark (ring 9).',
+    condition: { kind: 'ring', ring: 9 },
+    embers: 120,
+  },
+  {
+    id: 'ring16',
+    name: 'Lost to the Night',
+    description: 'Reach ring 16, deep in the dark.',
+    condition: { kind: 'ring', ring: 16 },
+    embers: 200,
+  },
+  {
+    id: 'ring24',
+    name: 'Lightless',
+    description: 'Reach ring 24.',
+    condition: { kind: 'ring', ring: 24 },
+    embers: 300,
   },
   {
     id: 'firstWatchfire',

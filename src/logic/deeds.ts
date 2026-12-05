@@ -6,7 +6,7 @@ import { DEEDS, type DeedDef, type DeedId } from '../config/deeds';
 import { EMBER_UPGRADES, type EmberUpgradeDef } from '../config/emberUpgrades';
 import { bankEmbers, embersText } from './merchant';
 import type { SaveData } from './save';
-import { allHexes, type World } from './worldgen';
+import type { World } from './worldgen';
 
 const DEED_IDS: readonly DeedId[] = DEEDS.map((d) => d.id);
 
@@ -26,10 +26,7 @@ export function deedMet(def: DeedDef, save: SaveData, world: World): boolean {
     case 'ring':
       return furthestRing(save, world) >= c.ring;
     case 'watchfires': {
-      // While the map still has an edge there may be fewer fires than a deed asks for: then every one counts.
-      const total = allHexes(world).filter((h) => h.poi === 'watchfire').length;
-      const need = Math.min(c.count, total);
-      return need > 0 && save.world.litWatchfires.length >= need;
+      return save.world.litWatchfires.length >= c.count;
     }
     case 'tower':
       return save.quests.tower === 'done';

@@ -19,7 +19,7 @@ import { computePlayerStats, createStartLoadout } from './stats';
 import { allHexes, generateWorld, type World } from './worldgen';
 import { isLit, isUsedUp, travelKind } from './worldProgress';
 
-const world: World = generateWorld('expedition-test', 1);
+const world: World = generateWorld('expedition-test', 1, 8);
 // The road fire two steps out: lighting it makes it a waypoint.
 const fire = world.hexes.get(world.roadFire!)!;
 

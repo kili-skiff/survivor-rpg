@@ -16,8 +16,8 @@ export const GOALS = {
     GoalKind,
     string
   >,
-  /** Hunt: kill this many enemies; no time limit, the spawn director keeps the pressure up */
-  hunt: { killsBase: 35, killsPerRing: 25 },
+  /** Hunt: kill this many enemies (at most `killsMax`); no time limit, the spawn director keeps the pressure up */
+  hunt: { killsBase: 35, killsPerRing: 25, killsMax: 300 },
   /**
    * Find the light (watchfire hexes). First you search: the fire shows up after `searchBaseSec` (+
    * `searchPerRingSec` per ring further out, give or take `searchJitter`) of moving through the dark,
@@ -28,6 +28,8 @@ export const GOALS = {
   light: {
     searchBaseSec: 25,
     searchPerRingSec: 8,
+    /** The search never takes longer than this (before the jitter), however far out */
+    searchMaxSec: 90,
     searchJitter: 0.2,
     foundMargin: 80,
     foundSpread: 1,

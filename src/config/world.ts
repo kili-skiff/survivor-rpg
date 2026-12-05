@@ -25,12 +25,6 @@ export const PATH = {
 } as const;
 
 export const WORLD = {
-  /**
-   * How far the map goes for now (rings around the village). The generator has no edge: every hex is made from
-   * the seed and its coordinates when it is needed; this bound goes once the map is drawn and balanced
-   * without one.
-   */
-  radius: 8,
   /** Share of hexes where herbs grow; the others are empty, so finding herbs stays rewarding */
   herbHexShare: 0.3,
   /** The first rings around the village are quiet: no herbs grow closer than this */
@@ -72,6 +66,21 @@ export const WORLD = {
   warningSec: 10,
   /** How many seconds "later" the enemy mix starts per ring (harder enemies appear sooner) */
   difficultyOffsetPerRingSec: 15,
+} as const;
+
+/**
+ * The deep dark: the land beyond the old tower's ring. The map has no edge, so it goes on for ever, ever harder
+ * (the ring table goes on as a formula, `RINGS.beyond` in config/balance.ts) but richer the further you go.
+ */
+export const DEEP_DARK = {
+  /** It starts in the ring after the tower's */
+  fromRing: WORLD.towerRing + 1,
+  /** Chance for each herb to be a rare one there (instead of `HERB_RULES.rareChance`) */
+  rareHerbChance: 0.3,
+  /** Extra embers per ember drop there */
+  extraEmbers: 1,
+  /** Its tiles are tinted with this on the map: darker and colder than the land before the tower */
+  mapTint: 0x9890b4,
 } as const;
 
 export const BIOMES: Record<BiomeId, BiomeDef> = {

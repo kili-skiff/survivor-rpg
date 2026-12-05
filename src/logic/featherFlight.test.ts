@@ -7,7 +7,7 @@ import { createStartLoadout } from './stats';
 import { generateWorld } from './worldgen';
 import { hexKey, ORIGIN } from './hex';
 
-const world = generateWorld('feather-test', 1);
+const world = generateWorld('feather-test', 1, 8);
 const build: ExpeditionBuild = { level: 3, xp: 0, hp: 40, loadout: createStartLoadout('bolt') };
 
 /** A save out on an expedition: one hex cleared, a herb carried, two feathers in the bag. */

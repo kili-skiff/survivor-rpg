@@ -10,7 +10,7 @@ import { emptySave, migrate, type SaveData } from './save';
 import { computePlayerStats, createStartLoadout } from './stats';
 import { allHexes, generateWorld, type World } from './worldgen';
 
-const world: World = generateWorld('deeds-test', 1);
+const world: World = generateWorld('deeds-test', 1, 30);
 const hexes = [...allHexes(world)];
 const inRing = (ring: number) => hexes.find((h) => h.ring === ring && !h.poi)!;
 
@@ -49,9 +49,14 @@ describe('deeds', () => {
     };
     const ids = earnDeeds(save, world).save.deeds;
     expect(ids).toEqual(['firstWatchfire', 'twoWatchfires', 'fiveWatchfires', 'tower']);
-    // Every watchfire on the map: Nightwatch.
-    const all = earnDeeds({ ...save, world: { ...base.world, litWatchfires: fires } }, world).save.deeds;
-    expect(all).toContain('allWatchfires');
+    // Ten watchfires: Nightwatch; twenty: Lightbringer.
+    const ten = earnDeeds({ ...save, world: { ...base.world, litWatchfires: fires.slice(0, 10) } }, world)
+      .save.deeds;
+    expect(ten).toContain('allWatchfires');
+    expect(ten).not.toContain('twentyWatchfires');
+    const twenty = earnDeeds({ ...save, world: { ...base.world, litWatchfires: fires.slice(0, 20) } }, world)
+      .save.deeds;
+    expect(twenty).toContain('twentyWatchfires');
   });
 
   it('every deed pays embers and has a unique id', () => {

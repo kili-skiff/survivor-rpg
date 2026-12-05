@@ -23,7 +23,7 @@ import { emptySave, migrate } from './save';
 import { allHexes, generateWorld } from './worldgen';
 import { travelKind, walkTo } from './worldProgress';
 
-const world = generateWorld('quest-test', SEASON.generatorVersion);
+const world = generateWorld('quest-test', SEASON.generatorVersion, 8);
 const progress = emptySave().world;
 
 describe('tower quest', () => {

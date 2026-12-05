@@ -1,4 +1,6 @@
 import { HERB_RULES, HERBS } from '../config/herbs';
+import { DEEP_DARK } from '../config/world';
+import { isDeepDark } from './deepDark';
 import type { BiomeId, HerbDef, HerbId } from '../config/types';
 import type { Rng } from './spawning';
 
@@ -47,7 +49,7 @@ export function planHerbBlooms(
   const window = (durationSec * HERB_RULES.bloomUntil - start) / count;
   const blooms: HerbBloom[] = [];
   for (let i = 0; i < count; i++) {
-    const rare = ring >= HERB_RULES.rareMinRing && RARE_HERBS.length > 0 && rng() < HERB_RULES.rareChance;
+    const rare = ring >= HERB_RULES.rareMinRing && RARE_HERBS.length > 0 && rng() < rareHerbChance(ring);
     const herb = rare ? RARE_HERBS[Math.floor(rng() * RARE_HERBS.length)].id : common.id;
     blooms.push({ herb, atSec: start + (i + rng()) * window });
   }
@@ -82,6 +84,12 @@ export function bloomPosition(player: Point, viewW: number, viewH: number, other
     }
   }
   return best;
+}
+
+/** Chance for each herb in this ring to be a rare one: higher in the deep dark. */
+export function rareHerbChance(ring: number): number {
+  if (ring < HERB_RULES.rareMinRing) return 0;
+  return isDeepDark(ring) ? DEEP_DARK.rareHerbChance : HERB_RULES.rareChance;
 }
 
 /** Gathering progress for one herb: grows while the player stands close, resets when leaving. */

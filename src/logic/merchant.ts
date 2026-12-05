@@ -10,6 +10,8 @@ import {
   type LanternTier,
 } from '../config/merchant';
 import type { HerbId, PotionId } from '../config/types';
+import { DEEP_DARK } from '../config/world';
+import { isDeepDark } from './deepDark';
 import type { Loot } from './expedition';
 
 export function embersOf(stash: Loot): number {
@@ -36,7 +38,8 @@ export function bankEmbers<T extends { stash: Loot }>(save: T, embers: number): 
 
 /** Embers dropped by one enemy in this ring. */
 export function embersPerDrop(ring: number): number {
-  return 1 + Math.floor(Math.max(0, ring) / EMBERS.extraEveryRings);
+  const deep = isDeepDark(ring) ? DEEP_DARK.extraEmbers : 0;
+  return 1 + Math.floor(Math.max(0, ring) / EMBERS.extraEveryRings) + deep;
 }
 
 /** The lantern you own (null for the old one you start with). */

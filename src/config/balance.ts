@@ -30,7 +30,7 @@ export const RINGS = {
   /**
    * Per ring (index 0 = ring 1): enemy health, enemy damage and how many enemies come (see SPAWN), each a
    * multiplier. Rings 1–2 are the gentlest; from ring 3 on enemies get tougher and hit harder, while the crowd
-   * grows evenly. Beyond the last ring the last step repeats.
+   * grows evenly. Beyond the last ring see `beyond`.
    */
   table: [
     { hp: 1.8, damage: 1.38, spawnRate: 1.0 },
@@ -42,6 +42,12 @@ export const RINGS = {
     { hp: 7.9, damage: 2.73, spawnRate: 2.25 },
     { hp: 10.3, damage: 3.09, spawnRate: 2.5 },
   ],
+  /**
+   * The map has no edge: beyond the table every further ring adds this much, for ever (the same steps as the
+   * table's last one). The crowd stops growing at `spawnRateMax`, so the screen never drowns in enemies;
+   * from there on they only get tougher.
+   */
+  beyond: { hp: 2.4, damage: 0.36, spawnRate: 0.25, spawnRateMax: 4 },
 } as const;
 
 /**

@@ -5,7 +5,7 @@ import { brightHexes } from './mapLight';
 import { createWorldProgress, lightWatchfire, walkTo } from './worldProgress';
 import { allHexes, generateWorld } from './worldgen';
 
-const world = generateWorld('light-test', 1);
+const world = generateWorld('light-test', 1, 8);
 const SEASON_ID = 1;
 const home = () => createWorldProgress(SEASON_ID, 1);
 const ring = (key: string) => [key, ...hexNeighbors(parseHexKey(key)).map(hexKey)];
