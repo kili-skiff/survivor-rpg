@@ -259,8 +259,8 @@ export class GameScene extends Phaser.Scene {
   private watchfire: WatchfireSystem | null = null;
   /** The thing waiting on an event hex ("?", config/events.ts), or null */
   private eventSys: EventSystem | null = null;
-  /** Where the event is: waiting to be reached, its card open, a fight it started, or all done */
-  private eventStage: 'explore' | 'card' | 'fight' | 'done' = 'explore';
+  /** Where the event is: waiting to be reached, its card open, the beast getting up, a fight it started, or all done */
+  private eventStage: 'explore' | 'card' | 'waking' | 'fight' | 'done' = 'explore';
   /** The event's card while it is open */
   private eventCardShown: EventCard | null = null;
   /** What the event gives once its fight is won */
@@ -518,6 +518,7 @@ export class GameScene extends Phaser.Scene {
     const settings = loadSettings(safeStorage());
     this.lighting.setEnabled(settings.lighting);
     this.healthBar.setEnabled(settings.healthBar);
+    this.enemies.showBars = settings.enemyBars;
     this.lighting.setRadiusScale(this.run.stats.light);
     this.lighting.setLightsAll(lanternLightsAll(this.lanternLevel) || this.devFullLight()); // DEV: full light
 
@@ -551,6 +552,11 @@ export class GameScene extends Phaser.Scene {
   /** The small health bar under the player on or off (from the pause menu). */
   setHealthBar(on: boolean): void {
     this.healthBar.setEnabled(on);
+  }
+
+  /** Health bars over enemies on or off (from the pause menu). */
+  setEnemyBars(on: boolean): void {
+    this.enemies.showBars = on;
   }
 
   /** Night lighting on or off (from the pause menu). */
@@ -697,10 +703,10 @@ export class GameScene extends Phaser.Scene {
    * The event: once it is reached its card opens (the game pauses); a fight it started is won when its last
    * enemy falls, and then gives what was promised.
    */
-  private updateEvent(dt: number): void {
+  private updateEvent(): void {
     const ev = this.eventSys!;
     const goal = this.run.segment.goal;
-    ev.update(dt);
+    ev.update();
     if (this.eventStage === 'explore' && ev.reached && goal.kind === 'event') {
       this.eventStage = 'card';
       this.eventCardShown = eventCard({ id: goal.event, trap: goal.trap }, this.ring);
@@ -747,11 +753,15 @@ export class GameScene extends Phaser.Scene {
         this.events.emit('eventhint', 'Ambush! Beat them all.');
         return;
       case 'wake':
-        this.eventStage = 'fight';
+        // It gets up first; the fight starts once it stands.
+        this.eventStage = 'waking';
         this.eventAfterFight = { chest: true, embers: outcome.embers };
-        ev.vanish();
-        this.enemies.eliteAt(ev.x, ev.y, runTime, this.run.time, outcome.hpMul);
         this.events.emit('eventhint', 'It wakes!');
+        ev.wake(() => {
+          if (this.eventStage !== 'waking') return;
+          this.enemies.eliteAt(ev.x, ev.y, outcome.beast, runTime, this.run.time, outcome.hpMul);
+          this.eventStage = 'fight';
+        });
         return;
     }
   }
@@ -1236,7 +1246,7 @@ export class GameScene extends Phaser.Scene {
       this.run.lit = this.watchfire.progress;
       this.run.found = this.watchfire.found;
     }
-    if (this.eventSys) this.updateEvent(dt);
+    if (this.eventSys) this.updateEvent();
     this.run.herbsGathered = this.herbs.gatheredCount;
     this.numbers.update(dt);
 

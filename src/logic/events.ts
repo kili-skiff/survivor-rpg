@@ -4,6 +4,7 @@ import { EVENT_HEXES, EVENT_RULES, EVENTS, type EventId } from '../config/events
 import { hexKey, hexNeighbors } from './hex';
 import { embersPerDrop } from './merchant';
 import { createRng, hash32, hashFloat, seedFromString } from './rng';
+import type { EnemyId } from '../config/types';
 import type { World, WorldHex } from './worldgen';
 
 /** The event waiting in a hex on this expedition. */
@@ -22,7 +23,7 @@ export type EventOutcome =
   /** Enemies close in (one an elite); once all are beaten, the chest */
   | { kind: 'ambush'; enemies: number }
   /** The beast wakes as a strong elite; beaten, it leaves a chest and `embers` */
-  | { kind: 'wake'; hpMul: number; embers: number };
+  | { kind: 'wake'; beast: EnemyId; hpMul: number; embers: number };
 
 export interface EventCardOption {
   label: string;
@@ -136,7 +137,7 @@ export function eventCard(event: EventRoll, ring: number): EventCard {
           { label: `Sneak past (+${sneak})`, outcome: { kind: 'embers', amount: sneak } },
           {
             label: `Wake it: fight for a chest (+${wake})`,
-            outcome: { kind: 'wake', hpMul: r.hpMul, embers: wake },
+            outcome: { kind: 'wake', beast: r.beast, hpMul: r.hpMul, embers: wake },
           },
         ],
       };

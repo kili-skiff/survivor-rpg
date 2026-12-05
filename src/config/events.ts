@@ -3,6 +3,8 @@
 // here, its card in `eventCard` (logic/events.ts) and, for a new kind of outcome, its handling in the fight
 // (systems/EventSystem.ts, GameScene).
 
+import type { EnemyId } from './types';
+
 export type EventId = 'lantern' | 'hut' | 'sleeper';
 
 export interface EventDef {
@@ -15,12 +17,44 @@ export interface EventDef {
   weight: number;
   /** Texture of the thing you walk up to (BootScene draws a placeholder for each) */
   prop: string;
+  /** Come this close to it (px) to find out what it is */
+  reach: number;
+  /** Its own light, so it can be seen in the dark: radius (px), colour, strength, and where from its foot (px) */
+  glow: { radius: number; color: number; strength: number; dx: number; up: number } | null;
 }
 
 export const EVENTS: Record<EventId, EventDef> = {
-  lantern: { id: 'lantern', name: 'A Forgotten Lantern', minRing: 2, weight: 3, prop: 'event-lantern' },
-  hut: { id: 'hut', name: 'An Abandoned Hut', minRing: 2, weight: 3, prop: 'event-hut' },
-  sleeper: { id: 'sleeper', name: 'A Sleeping Beast', minRing: 3, weight: 2, prop: 'event-sleeper' },
+  lantern: {
+    id: 'lantern',
+    name: 'A Forgotten Lantern',
+    minRing: 2,
+    weight: 3,
+    prop: 'event-lantern',
+    reach: 55,
+    // Still burning, warm and flickering
+    glow: { radius: 85, color: 0xffb347, strength: 0.22, dx: 0, up: 20 },
+  },
+  hut: {
+    id: 'hut',
+    name: 'An Abandoned Hut',
+    minRing: 2,
+    weight: 3,
+    prop: 'event-hut',
+    reach: 70,
+    // A faint light behind the window
+    glow: { radius: 60, color: 0xfbbf24, strength: 0.16, dx: -20, up: 16 },
+  },
+  sleeper: {
+    id: 'sleeper',
+    name: 'A Sleeping Beast',
+    minRing: 3,
+    weight: 2,
+    prop: 'event-sleeper',
+    // Seen from a few steps away; no need to walk right up to it
+    reach: 150,
+    // No light: it lies in the dark, only the player's lantern shows it
+    glow: null,
+  },
 };
 
 export const EVENT_HEXES = {
@@ -32,9 +66,6 @@ export const EVENT_HEXES = {
   icon: 'event-mark',
   /** The thing waits this far from where you come in (px), in a random direction */
   placeDistance: 300,
-  /** Stand this close to it (px) for `interactSec` seconds to find out what it is */
-  interactRadius: 60,
-  interactSec: 0.8,
   /** Once all is done, the place stays quiet this long (s) before the fight ends as cleared */
   quietSec: 1.5,
 } as const;
@@ -53,7 +84,9 @@ export const EVENT_RULES = {
   sleeper: {
     /** Sneaking past it: a few embers it was lying on */
     sneakEmberDrops: 3,
-    /** Waking it: it fights as an elite with this many times an elite's health, and leaves a chest and embers */
+    /** The beast that sleeps there; woken it fights as an elite of this kind */
+    beast: 'brute' as EnemyId,
+    /** Waking it: it fights with this many times an elite's health, and leaves a chest and embers */
     hpMul: 3,
     wakeEmberDrops: 12,
   },

@@ -254,14 +254,27 @@ export class BootScene extends Phaser.Scene {
       g.strokePath();
       g.fillStyle(0xf5f3ff).fillCircle(16, 25.5, 2.4);
     });
-    make('event-lantern', 40, 32, (g) => {
-      // A lantern lying on its side, a faint glow still inside.
-      g.fillStyle(0x000000, 0.3).fillEllipse(20, 27, 34, 8);
-      g.fillStyle(0x3f3a36).fillRoundedRect(6, 10, 26, 16, 4);
-      g.fillStyle(0xf59e0b, 0.85).fillRoundedRect(10, 13, 18, 10, 3);
-      g.fillStyle(0xfde68a).fillCircle(19, 18, 3);
-      g.lineStyle(2, 0x57534e).strokeRoundedRect(6, 10, 26, 16, 4);
-      g.lineStyle(2, 0x57534e).strokeCircle(36, 18, 4);
+    make('event-lantern', 34, 48, (g) => {
+      // An old iron lantern left standing in the grass, its candle still burning.
+      g.fillStyle(0x000000, 0.35).fillEllipse(17, 44, 28, 7);
+      // Handle ring
+      g.lineStyle(2.5, 0x44403c).strokeCircle(17, 6, 4.5);
+      // Cap: a small roof with a knob
+      g.fillStyle(0x292524).fillTriangle(17, 9, 29, 16, 5, 16);
+      g.fillStyle(0x57534e).fillRect(6, 15, 22, 3);
+      // Glass with warm light, brighter towards the flame
+      g.fillStyle(0xb45309, 0.9).fillRect(9, 18, 16, 18);
+      g.fillStyle(0xf59e0b, 0.9).fillRect(11, 20, 12, 14);
+      g.fillStyle(0xfcd34d, 0.9).fillEllipse(17, 28, 9, 11);
+      // Candle and flame
+      g.fillStyle(0xf5f5f4).fillRect(15, 29, 4, 6);
+      g.fillStyle(0xfff7ed).fillEllipse(17, 25, 4, 7);
+      // Iron frame over the glass
+      g.lineStyle(2, 0x292524).strokeRect(9, 18, 16, 18);
+      g.lineStyle(1.5, 0x292524).lineBetween(17, 18, 17, 23);
+      // Base
+      g.fillStyle(0x57534e).fillRect(6, 36, 22, 3);
+      g.fillStyle(0x292524).fillRect(8, 39, 18, 4);
     });
     make('event-hut', 88, 80, (g) => {
       g.fillStyle(0x000000, 0.3).fillEllipse(44, 74, 80, 12);
@@ -272,6 +285,10 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(0x3b2a1e).fillTriangle(44, 10, 78, 36, 10, 36);
       g.fillStyle(0x0d0b12).fillRect(36, 48, 16, 26);
       g.fillStyle(0x6b4a32).fillRect(52, 48, 5, 26);
+      // A faint warm light behind the window
+      g.fillStyle(0x1c1410).fillRect(17, 46, 14, 12);
+      g.fillStyle(0xfbbf24, 0.75).fillRect(19, 48, 10, 8);
+      g.fillStyle(0x3a281b).fillRect(23.5, 48, 1.5, 8).fillRect(19, 51.5, 10, 1.5);
     });
     make('event-sleeper', 72, 48, (g) => {
       // A dark beast curled up, eyes shut, on a few glowing embers.

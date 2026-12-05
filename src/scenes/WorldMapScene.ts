@@ -32,7 +32,14 @@ import { goHome, homeWay, teleport, walkHome, walkThrough } from '../logic/journ
 import { describeEarned, earnDeeds } from '../logic/deeds';
 import { hearthBonus } from '../logic/hearth';
 import { computePlayerStats, createStartLoadout } from '../logic/stats';
-import { loadSettings, otherSide, writeSettings, type Settings } from '../logic/settings';
+import {
+  healthBarsLabel,
+  loadSettings,
+  nextHealthBars,
+  otherSide,
+  writeSettings,
+  type Settings,
+} from '../logic/settings';
 import { BuildPanel } from '../panels/BuildPanel';
 import { MenuPanel } from '../panels/MenuPanel';
 import {
@@ -1463,8 +1470,8 @@ export class WorldMapScene extends Phaser.Scene {
           run: () => change({ ...settings, lighting: !settings.lighting }),
         },
         {
-          label: `Health bar: ${settings.healthBar ? 'on' : 'off'}`,
-          run: () => change({ ...settings, healthBar: !settings.healthBar }),
+          label: `Health bars: ${healthBarsLabel(settings)}`,
+          run: () => change(nextHealthBars(settings)),
         },
       ],
       hint: 'These settings apply to every fight.',

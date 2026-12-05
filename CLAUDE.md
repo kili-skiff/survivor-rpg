@@ -218,7 +218,7 @@ weapon, ores and the blacksmith.
 ### Later
 
 - [x] Fight ground details: 30 plants, stones, bones and more in 3 variants each per biome (`scripts/ground/build_decor.py`, atlas `decor.png`), scattered by seed per chunk of ground so a hex looks the same every time (`logic/decor.ts`, `config/decor.ts`, `systems/GroundDecor.ts`, pooled), and soft dark and light patches over the tiles that hide the repeat. Flat details only, no collision; tall things (bushes, trees) with depth sorting may follow
-- [x] Richer expedition panel on the map: a menu button (☰, top right) opens a menu with Resume, "Build & stats" (the expedition's weapons, skills, items, modifiers and stats, `panels/BuildPanel.ts`; before setting out, what you would set out with) and the device settings (skill side, night light, health bar); Esc toggles it
+- [x] Richer expedition panel on the map: a menu button (☰, top right) opens a menu with Resume, "Build & stats" (the expedition's weapons, skills, items, modifiers and stats, `panels/BuildPanel.ts`; before setting out, what you would set out with) and the device settings (skill side, night light, health bars: yours, also the enemies', or none); Esc toggles it
 - [ ] Walkable village: house, garden, cauldron, merchant, blacksmith as places to walk to. Built so far: a first
       village from LPC art (prototype houses, to be replaced; `scripts/village/`), walking with keys or the touch
       stick, houses and fences in the way, night light, a menu of places (top right) that walks you to one and opens its

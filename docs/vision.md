@@ -100,8 +100,8 @@ Ideas, grouped by kind:
   the story, see lore.md), with a small reward for those who skip it.
 
 Events are walkable: entering a "?" hex starts a quiet fight area with no waves. Something waits a
-little way off (a glow and an edge arrow show where); standing next to it for a moment opens a short
-choice card while the game pauses. A fight only starts when the choice calls for one. Which hexes hold
+little way off, lit only by its own light if it has one (a lantern's flame, a lit window), with an
+edge arrow showing where; coming close to it opens a short choice card while the game pauses. A fight only starts when the choice calls for one. Which hexes hold
 an event is rolled again for every expedition (about one hex in eight from ring 2 out, never on a
 place and never two side by side), so the map stays fresh without changing the world.
 
@@ -110,8 +110,9 @@ Built so far:
 - _Forgotten lantern_ (luck): a handful of embers.
 - _Abandoned hut_ (luck or challenge): a chest, or a trap that shuts the door and sends an ambush
   (one elite among them); beating it gives the chest.
-- _Sleeping beast_ (choice, ring 3 and out): sneak past for a few embers, or wake it, a much tougher
-  elite, for a chest and many embers.
+- _Sleeping beast_ (choice, ring 3 and out): a colossus slumped in the dark, breathing slowly; the
+  card opens from a few steps away. Sneak past for a few embers, or wake it: it gets up and fights as
+  a much tougher elite, for a chest and many embers. Later: wild beasts or mini bosses of its own.
 
 Next: the feather shrine (a blessing for the expedition), the dark altar (a curse for better loot) and
 echo stones (lore).

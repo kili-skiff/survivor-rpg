@@ -17,7 +17,14 @@ import { safeStorage } from '../logic/save';
 import { GOALS } from '../config/goals';
 import { goalCounter, goalLabel } from '../logic/goals';
 import { rewardLabel } from '../logic/rewards';
-import { loadSettings, otherSide, writeSettings, type Settings } from '../logic/settings';
+import {
+  healthBarsLabel,
+  loadSettings,
+  nextHealthBars,
+  otherSide,
+  writeSettings,
+  type Settings,
+} from '../logic/settings';
 import { RARITIES } from '../config/rarity';
 import { describeUpgrade, type UpgradeOption } from '../logic/upgrades';
 import { describeLoot } from '../panels/villagePanels';
@@ -1782,7 +1789,7 @@ export class UIScene extends Phaser.Scene {
     const u = this.u;
     const side = this.settings.skillSide === 'left' ? 'left' : 'right';
     const light = this.settings.lighting ? 'on' : 'off';
-    const bar = this.settings.healthBar ? 'on' : 'off';
+    const bar = healthBarsLabel(this.settings);
     const resume = () => this.togglePause();
     const skills = () => this.toggleSkillSide();
     const lighting = () => this.toggleLighting();
@@ -1805,7 +1812,7 @@ export class UIScene extends Phaser.Scene {
       this.button(lx, y + 128 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
       this.button(rx, y, `Skills: ${side} side`, skills, false);
       this.button(rx, y + 64 * u, `Night light: ${light}`, lighting, false);
-      this.button(rx, y + 128 * u, `Health bar: ${bar}`, healthBar, false);
+      this.button(rx, y + 128 * u, `Health bars: ${bar}`, healthBar, false);
       this.text(W / 2, y + 170 * u, hint, 12, { color: '#a1a1aa' });
       return;
     }
@@ -1816,7 +1823,7 @@ export class UIScene extends Phaser.Scene {
     this.button(W / 2, y + 64 * u, 'Build & stats', buildPage, false);
     this.button(W / 2, y + 128 * u, `Skills: ${side} side`, skills, false);
     this.button(W / 2, y + 192 * u, `Night light: ${light}`, lighting, false);
-    this.button(W / 2, y + 256 * u, `Health bar: ${bar}`, healthBar, false);
+    this.button(W / 2, y + 256 * u, `Health bars: ${bar}`, healthBar, false);
     this.button(W / 2, y + 320 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
     this.text(W / 2, y + 362 * u, hint, 12, { color: '#a1a1aa' });
   }
@@ -1830,11 +1837,12 @@ export class UIScene extends Phaser.Scene {
     this.showPause();
   }
 
-  /** The small health bar under the player on or off, remembered on this device. */
+  /** Health bars: the player's, also the enemies', or none; remembered on this device. */
   private toggleHealthBar(): void {
-    this.settings = { ...this.settings, healthBar: !this.settings.healthBar };
+    this.settings = nextHealthBars(this.settings);
     writeSettings(safeStorage(), this.settings);
     this.gs.setHealthBar(this.settings.healthBar);
+    this.gs.setEnemyBars(this.settings.enemyBars);
     this.showPause();
   }
 
