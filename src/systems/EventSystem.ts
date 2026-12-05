@@ -43,6 +43,7 @@ export class EventSystem {
     readonly event: EventId,
     angle: number,
   ) {
+    // The angle points from the player to where it waits.
     this.scene = scene;
     this.x = target.x + Math.cos(angle) * EVENT_HEXES.placeDistance;
     this.y = target.y + Math.sin(angle) * EVENT_HEXES.placeDistance;

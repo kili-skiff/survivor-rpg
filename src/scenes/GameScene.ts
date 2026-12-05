@@ -479,10 +479,6 @@ export class GameScene extends Phaser.Scene {
     // Find the light: the cold watchfire is hidden until the player has searched the dark long enough.
     this.searched = 0;
     if (segment.goal.kind === 'light') this.watchfire = new WatchfireSystem(this, this.player);
-    // An event hex: something waits a little way off in the dark.
-    if (segment.goal.kind === 'event') {
-      this.eventSys = new EventSystem(this, this.player, segment.goal.event, Math.random() * Math.PI * 2);
-    }
 
     // Fresh herbs every time a hex is entered. They bloom one by one at random moments;
     // nothing grows back during the fight.
@@ -697,6 +693,21 @@ export class GameScene extends Phaser.Scene {
   /** Edge arrow to what waits on an event hex while it is off screen. */
   eventIndicator(): EdgeIndicator | null {
     return this.run.alive && this.eventSys ? this.eventSys.indicator(this.viewW, this.viewH) : null;
+  }
+
+  /**
+   * An event hex: a few seconds in, the thing appears a way off in the dark, ahead of where the player walks
+   * (`EVENT_HEXES.appearSec`), so whichever way they go leads to it.
+   */
+  private placeEvent(): void {
+    const goal = this.run.segment.goal;
+    if (this.eventSys || goal.kind !== 'event' || this.run.time < EVENT_HEXES.appearSec) return;
+    const v = this.player.velocity;
+    const walking = v.lengthSq() > 100;
+    const angle = walking
+      ? Math.atan2(v.y, v.x) + (Math.random() * 2 - 1) * EVENT_HEXES.aimJitter
+      : Math.random() * Math.PI * 2;
+    this.eventSys = new EventSystem(this, this.player, goal.event, angle);
   }
 
   /**
@@ -1246,6 +1257,7 @@ export class GameScene extends Phaser.Scene {
       this.run.lit = this.watchfire.progress;
       this.run.found = this.watchfire.found;
     }
+    if (this.run.segment.goal.kind === 'event') this.placeEvent();
     if (this.eventSys) this.updateEvent();
     this.run.herbsGathered = this.herbs.gatheredCount;
     this.numbers.update(dt);

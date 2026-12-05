@@ -51,7 +51,7 @@ export const EVENTS: Record<EventId, EventDef> = {
     weight: 2,
     prop: 'event-sleeper',
     // Seen from a few steps away; no need to walk right up to it
-    reach: 150,
+    reach: 105,
     // No light: it lies in the dark, only the player's lantern shows it
     glow: null,
   },
@@ -64,8 +64,13 @@ export const EVENT_HEXES = {
   minRing: 2,
   /** Symbol of an event hex on the map (BootScene) */
   icon: 'event-mark',
-  /** The thing waits this far from where you come in (px), in a random direction */
-  placeDistance: 300,
+  /**
+   * The thing shows up `appearSec` seconds into the fight, this far ahead of the player (px) in the direction
+   * they walk (any direction when standing, give or take `aimJitter` radians), so any way leads to it.
+   */
+  appearSec: 3,
+  placeDistance: 480,
+  aimJitter: 0.4,
   /** Once all is done, the place stays quiet this long (s) before the fight ends as cleared */
   quietSec: 1.5,
 } as const;

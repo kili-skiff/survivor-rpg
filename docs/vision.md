@@ -99,8 +99,9 @@ Ideas, grouped by kind:
 - _Encounter:_ an "echo", a short inscription or memory that hints at the world (the light way to tell
   the story, see lore.md), with a small reward for those who skip it.
 
-Events are walkable: entering a "?" hex starts a quiet fight area with no waves. Something waits a
-little way off, lit only by its own light if it has one (a lantern's flame, a lit window), with an
+Events are walkable: entering a "?" hex starts a quiet fight area with no waves. A few seconds in,
+something shows up a way off in the dark, ahead of where you walk (so any way leads to it), lit only
+by its own light if it has one (a lantern's flame, a lit window), with an
 edge arrow showing where; coming close to it opens a short choice card while the game pauses. A fight only starts when the choice calls for one. Which hexes hold
 an event is rolled again for every expedition (about one hex in eight from ring 2 out, never on a
 place and never two side by side), so the map stays fresh without changing the world.
