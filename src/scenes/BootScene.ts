@@ -97,6 +97,19 @@ export class BootScene extends Phaser.Scene {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
     tex.refresh();
+    // A softer one, fading from the middle on with no visible edge: small lights in the fight (torches, events).
+    const soft = this.textures.createCanvas('light-soft', size, size);
+    if (!soft) return;
+    const sctx = soft.getContext();
+    const sgrad = sctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      // Smooth falloff: (1 - t²)², flat in the middle and gentle at the edge.
+      sgrad.addColorStop(t, `rgba(255,255,255,${((1 - t * t) ** 2).toFixed(3)})`);
+    }
+    sctx.fillStyle = sgrad;
+    sctx.fillRect(0, 0, size, size);
+    soft.refresh();
   }
 
   create(): void {
@@ -241,6 +254,63 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(0xf97316).fillTriangle(24, 2, 38, 31, 10, 31);
       g.fillStyle(0xfb923c).fillTriangle(16, 10, 26, 31, 8, 31).fillTriangle(32, 8, 40, 31, 24, 31);
       g.fillStyle(0xfde68a).fillTriangle(24, 14, 31, 31, 17, 31);
+    });
+
+    // Event hexes (config/events.ts): the "?" on the map, and placeholders for what waits there.
+    make('event-mark', 32, 32, (g) => {
+      g.fillStyle(0x0d0b12, 0.85).fillCircle(16, 16, 16);
+      g.lineStyle(2, 0xc084fc, 1).strokeCircle(16, 16, 14.5);
+      g.lineStyle(4, 0xf5f3ff, 1);
+      g.beginPath();
+      g.arc(16, 12, 5.5, Math.PI, Math.PI * 2.5);
+      g.lineTo(16, 20);
+      g.strokePath();
+      g.fillStyle(0xf5f3ff).fillCircle(16, 25.5, 2.4);
+    });
+    make('event-lantern', 34, 48, (g) => {
+      // An old iron lantern left standing in the grass, its candle still burning.
+      g.fillStyle(0x000000, 0.35).fillEllipse(17, 44, 28, 7);
+      // Handle ring
+      g.lineStyle(2.5, 0x44403c).strokeCircle(17, 6, 4.5);
+      // Cap: a small roof with a knob
+      g.fillStyle(0x292524).fillTriangle(17, 9, 29, 16, 5, 16);
+      g.fillStyle(0x57534e).fillRect(6, 15, 22, 3);
+      // Glass with warm light, brighter towards the flame
+      g.fillStyle(0xb45309, 0.9).fillRect(9, 18, 16, 18);
+      g.fillStyle(0xf59e0b, 0.9).fillRect(11, 20, 12, 14);
+      g.fillStyle(0xfcd34d, 0.9).fillEllipse(17, 28, 9, 11);
+      // Candle and flame
+      g.fillStyle(0xf5f5f4).fillRect(15, 29, 4, 6);
+      g.fillStyle(0xfff7ed).fillEllipse(17, 25, 4, 7);
+      // Iron frame over the glass
+      g.lineStyle(2, 0x292524).strokeRect(9, 18, 16, 18);
+      g.lineStyle(1.5, 0x292524).lineBetween(17, 18, 17, 23);
+      // Base
+      g.fillStyle(0x57534e).fillRect(6, 36, 22, 3);
+      g.fillStyle(0x292524).fillRect(8, 39, 18, 4);
+    });
+    make('event-hut', 88, 80, (g) => {
+      g.fillStyle(0x000000, 0.3).fillEllipse(44, 74, 80, 12);
+      g.fillStyle(0x4a3424).fillRect(12, 34, 64, 40);
+      g.fillStyle(0x3a281b);
+      for (let y = 40; y < 74; y += 8) g.fillRect(12, y, 64, 2);
+      g.fillStyle(0x2a1d14).fillTriangle(44, 4, 86, 38, 2, 38);
+      g.fillStyle(0x3b2a1e).fillTriangle(44, 10, 78, 36, 10, 36);
+      g.fillStyle(0x0d0b12).fillRect(36, 48, 16, 26);
+      g.fillStyle(0x6b4a32).fillRect(52, 48, 5, 26);
+      // A faint warm light behind the window
+      g.fillStyle(0x1c1410).fillRect(17, 46, 14, 12);
+      g.fillStyle(0xfbbf24, 0.75).fillRect(19, 48, 10, 8);
+      g.fillStyle(0x3a281b).fillRect(23.5, 48, 1.5, 8).fillRect(19, 51.5, 10, 1.5);
+    });
+    make('event-sleeper', 72, 48, (g) => {
+      // A dark beast curled up, eyes shut, on a few glowing embers.
+      g.fillStyle(0x000000, 0.35).fillEllipse(36, 42, 66, 10);
+      g.fillStyle(0xf97316, 0.8).fillCircle(14, 40, 3).fillCircle(58, 41, 3).fillCircle(48, 43, 2);
+      g.fillStyle(0x2d2438).fillEllipse(38, 28, 56, 30);
+      g.fillStyle(0x3b3049).fillEllipse(18, 26, 26, 22);
+      g.fillStyle(0x2d2438).fillTriangle(10, 18, 14, 6, 18, 17).fillTriangle(22, 16, 27, 5, 29, 17);
+      g.lineStyle(2, 0x9ca3af).lineBetween(11, 26, 16, 27).lineBetween(20, 27, 25, 26);
     });
 
     // Player

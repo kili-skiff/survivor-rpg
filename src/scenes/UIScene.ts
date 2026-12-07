@@ -17,7 +17,14 @@ import { safeStorage } from '../logic/save';
 import { GOALS } from '../config/goals';
 import { goalCounter, goalLabel } from '../logic/goals';
 import { rewardLabel } from '../logic/rewards';
-import { loadSettings, otherSide, writeSettings, type Settings } from '../logic/settings';
+import {
+  healthBarsLabel,
+  loadSettings,
+  nextHealthBars,
+  otherSide,
+  writeSettings,
+  type Settings,
+} from '../logic/settings';
 import { RARITIES } from '../config/rarity';
 import { describeUpgrade, type UpgradeOption } from '../logic/upgrades';
 import { describeLoot } from '../panels/villagePanels';
@@ -35,6 +42,8 @@ import { FIRE_QUEST, VILLAGERS } from '../config/quests';
 import { COLORS, css, FONT } from '../ui/theme';
 import type { GameScene, RunEndInfo } from './GameScene';
 import type { ChestReward } from '../logic/chest';
+import type { EventCard } from '../logic/events';
+import { EVENT_COLOR } from '../systems/EventSystem';
 import { readStick } from '../logic/stick';
 
 interface PotionButton {
@@ -58,7 +67,7 @@ const GIVE_UP_HOLD_MS = 1000;
 /** The Phoenix Feather's flame colour */
 const FEATHER_COLOR = 0xf97316;
 
-type OverlayKind = 'none' | 'levelup' | 'pause' | 'runend' | 'chest';
+type OverlayKind = 'none' | 'levelup' | 'pause' | 'runend' | 'chest' | 'event';
 
 /** Every upgrade icon, for the spinning reels of a treasure chest */
 const REEL_TEXTURES = [
@@ -119,6 +128,7 @@ export class UIScene extends Phaser.Scene {
 
   private overlay: Phaser.GameObjects.GameObject[] = [];
   private overlayKind: OverlayKind = 'none';
+  private eventCard?: EventCard;
   private overlayOpenedAt = 0;
   private levelUpOptions: UpgradeOption[] = [];
   private levelUpLevel = 1;
@@ -237,6 +247,8 @@ export class UIScene extends Phaser.Scene {
     this.gs.events.on('surge', this.onSurge, this);
     this.gs.events.on('firefound', this.onFireFound, this);
     this.gs.events.on('feather', this.onFeather, this);
+    this.gs.events.on('eventcard', this.onEventCard, this);
+    this.gs.events.on('eventhint', this.onEventHint, this);
     this.game.events.on(Phaser.Core.Events.HIDDEN, this.onHidden, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
@@ -249,6 +261,8 @@ export class UIScene extends Phaser.Scene {
       this.gs.events.off('surge', this.onSurge, this);
       this.gs.events.off('firefound', this.onFireFound, this);
       this.gs.events.off('feather', this.onFeather, this);
+      this.gs.events.off('eventcard', this.onEventCard, this);
+      this.gs.events.off('eventhint', this.onEventHint, this);
       this.game.events.off(Phaser.Core.Events.HIDDEN, this.onHidden, this);
     });
 
@@ -415,6 +429,7 @@ export class UIScene extends Phaser.Scene {
   /** Number keys pick a level-up card in the menu and drink potions during the fight. */
   private onNumberKey(index: number): void {
     if (this.overlayKind === 'levelup') this.chooseCard(index);
+    else if (this.overlayKind === 'event') this.chooseEventOption(index);
     else {
       const button = this.potionButtons[index];
       if (button) this.drinkPotion(button.id);
@@ -455,6 +470,7 @@ export class UIScene extends Phaser.Scene {
     if (kind === 'levelup') this.showLevelUp();
     else if (kind === 'pause') this.showPause();
     else if (kind === 'chest') this.showChest();
+    else if (kind === 'event') this.showEventCard();
     else if (kind === 'runend' && this.runEndInfo) this.showRunEnd(this.runEndInfo);
   }
 
@@ -554,13 +570,10 @@ export class UIScene extends Phaser.Scene {
     g.fillStyle(COLORS.xp).fillRect(0, this.sa.top, W * xpFrac, xpH);
 
     // The goal's counter: the time left, or the kills so far.
-    const counter = goalCounter(
-      run.segment.goal,
-      { time: run.time, kills: run.kills, lit: run.lit, found: run.found },
-      run.segment.warningSec,
-    );
-    // The light goal shows words ("Find the fire"), set smaller than a number.
-    const counterSize = Math.round((run.segment.goal.kind === 'light' ? 15 : 22) * this.u);
+    const counter = goalCounter(run.segment.goal, this.gs.goalState(), run.segment.warningSec);
+    // The light and event goals show words ("Find the fire"), set smaller than a number.
+    const kind = run.segment.goal.kind;
+    const counterSize = Math.round((kind === 'light' || kind === 'event' ? 15 : 22) * this.u);
     if (counterSize !== this.counterSize) {
       this.counterSize = counterSize;
       this.timerText.setFontSize(counterSize);
@@ -716,6 +729,11 @@ export class UIScene extends Phaser.Scene {
       // The goal of the fight: big and steady, so it is always easy to find.
       const size = 16 * u * (1 + 0.12 * (0.5 + 0.5 * Math.sin(this.time.now / 220)));
       this.drawEdgeArrow(g, fire.angle, size, fire.color, 1, true);
+    }
+    const event = this.gs.eventIndicator();
+    if (event) {
+      const size = 15 * u * (1 + 0.12 * (0.5 + 0.5 * Math.sin(this.time.now / 260)));
+      this.drawEdgeArrow(g, event.angle, size, event.color, 1, true);
     }
     for (const ind of this.gs.chestIndicators()) {
       const size = 14 * u * (1 + 0.15 * (0.5 + 0.5 * Math.sin(this.time.now / 160)));
@@ -1211,9 +1229,17 @@ export class UIScene extends Phaser.Scene {
    * on the stick and lifts over the button does not trigger it. With `holdMs` the button fires only
    * after being held that long (a fill shows the progress); for buttons that are costly to hit by accident.
    */
-  private button(x: number, y: number, label: string, onClick: () => void, primary = true, holdMs = 0): void {
+  private button(
+    x: number,
+    y: number,
+    label: string,
+    onClick: () => void,
+    primary = true,
+    holdMs = 0,
+    width = 210,
+  ): void {
     const u = this.u;
-    const w = 210 * u;
+    const w = width * u;
     const h = 50 * u;
     const g = this.add.graphics().setDepth(51);
     let hover = false;
@@ -1241,7 +1267,10 @@ export class UIScene extends Phaser.Scene {
       );
     };
     draw();
-    this.text(x, y, label, 17, { fontStyle: 'bold', color: primary ? '#1c1917' : '#ffffff' });
+    const text = this.text(x, y, label, 17, { fontStyle: 'bold', color: primary ? '#1c1917' : '#ffffff' });
+    // A long label is set smaller so it stays inside the button.
+    const room = w - 24 * u;
+    if (text.width > room) text.setScale(room / text.width);
     const zone = this.add.zone(x, y, w, h).setDepth(53).setInteractive({ useHandCursor: true });
     let pressed = false;
     let holdTween: Phaser.Tweens.Tween | undefined;
@@ -1304,6 +1333,53 @@ export class UIScene extends Phaser.Scene {
   /** The spawn director announces a wave, a ring or a wall a few seconds before it hits. */
   private onSurge(a: Announcement): void {
     this.showHint(a.text, SURGE_COLOR);
+  }
+
+  private onEventHint(message: string): void {
+    this.showHint(message, EVENT_COLOR);
+  }
+
+  private onEventCard(card: EventCard): void {
+    this.eventCard = card;
+    this.showEventCard();
+  }
+
+  /** The event's choice: a title, a few lines of what is found, and one button per option. */
+  private showEventCard(): void {
+    const card = this.eventCard;
+    if (!card) return;
+    this.beginOverlay('event');
+    const { width: W, height: H } = this.scale;
+    const u = this.u;
+    const textW = Math.min(W - this.sa.left - this.sa.right - 48 * u, 420 * u);
+    const buttonW = Math.min(textW / u, 340);
+    const gap = 62 * u;
+    const title = this.text(W / 2, 0, card.title, 24, { fontStyle: 'bold', color: css(EVENT_COLOR) });
+    const body = this.text(W / 2, 0, card.text, 15, {
+      color: '#e4e4e7',
+      wordWrap: { width: textW, useAdvancedWrap: true },
+      lineSpacing: 4 * u,
+    });
+    const total = title.height + 18 * u + body.height + 30 * u + gap * card.options.length;
+    let y = Math.max(this.sa.top + 20 * u, (H - total) / 2);
+    title.setY(y + title.height / 2);
+    y += title.height + 18 * u;
+    body.setY(y + body.height / 2);
+    y += body.height + 30 * u + 25 * u;
+    card.options.forEach((option, i) => {
+      const label = this.isTouch ? option.label : `${option.label} (${i + 1})`;
+      this.button(W / 2, y, label, () => this.chooseEventOption(i), i === 0, 0, buttonW);
+      y += gap;
+    });
+  }
+
+  private chooseEventOption(index: number): void {
+    const card = this.eventCard;
+    if (this.overlayKind !== 'event' || !card || index >= card.options.length) return;
+    if (this.time.now - this.overlayOpenedAt < 300) return;
+    this.eventCard = undefined;
+    this.clearOverlay();
+    this.gs.chooseEvent(index);
   }
 
   private onFireFound(): void {
@@ -1713,7 +1789,7 @@ export class UIScene extends Phaser.Scene {
     const u = this.u;
     const side = this.settings.skillSide === 'left' ? 'left' : 'right';
     const light = this.settings.lighting ? 'on' : 'off';
-    const bar = this.settings.healthBar ? 'on' : 'off';
+    const bar = healthBarsLabel(this.settings);
     const resume = () => this.togglePause();
     const skills = () => this.toggleSkillSide();
     const lighting = () => this.toggleLighting();
@@ -1736,7 +1812,7 @@ export class UIScene extends Phaser.Scene {
       this.button(lx, y + 128 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
       this.button(rx, y, `Skills: ${side} side`, skills, false);
       this.button(rx, y + 64 * u, `Night light: ${light}`, lighting, false);
-      this.button(rx, y + 128 * u, `Health bar: ${bar}`, healthBar, false);
+      this.button(rx, y + 128 * u, `Health bars: ${bar}`, healthBar, false);
       this.text(W / 2, y + 170 * u, hint, 12, { color: '#a1a1aa' });
       return;
     }
@@ -1747,7 +1823,7 @@ export class UIScene extends Phaser.Scene {
     this.button(W / 2, y + 64 * u, 'Build & stats', buildPage, false);
     this.button(W / 2, y + 128 * u, `Skills: ${side} side`, skills, false);
     this.button(W / 2, y + 192 * u, `Night light: ${light}`, lighting, false);
-    this.button(W / 2, y + 256 * u, `Health bar: ${bar}`, healthBar, false);
+    this.button(W / 2, y + 256 * u, `Health bars: ${bar}`, healthBar, false);
     this.button(W / 2, y + 320 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
     this.text(W / 2, y + 362 * u, hint, 12, { color: '#a1a1aa' });
   }
@@ -1761,11 +1837,12 @@ export class UIScene extends Phaser.Scene {
     this.showPause();
   }
 
-  /** The small health bar under the player on or off, remembered on this device. */
+  /** Health bars: the player's, also the enemies', or none; remembered on this device. */
   private toggleHealthBar(): void {
-    this.settings = { ...this.settings, healthBar: !this.settings.healthBar };
+    this.settings = nextHealthBars(this.settings);
     writeSettings(safeStorage(), this.settings);
     this.gs.setHealthBar(this.settings.healthBar);
+    this.gs.setEnemyBars(this.settings.enemyBars);
     this.showPause();
   }
 

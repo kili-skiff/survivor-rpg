@@ -3,7 +3,9 @@ import { LANTERN } from '../config/balance';
 import { FOOTSTEPS } from '../config/footsteps';
 import { LANTERN_LOOKS, lanternLook, type LanternLook } from '../config/merchant';
 import { MAP_FOG } from '../config/mapFog';
-import { BIOMES, DEEP_DARK, POIS, WORLD } from '../config/world';
+import { BIOMES, DEEP_DARK, POIS, SEASON, WORLD } from '../config/world';
+import { EVENT_HEXES } from '../config/events';
+import { isEventHex } from '../logic/events';
 import { isDeepDark } from '../logic/deepDark';
 import { CHARACTER_SPRITES, SHEET } from '../config/sprites';
 import { TOWER_QUEST } from '../config/quests';
@@ -30,7 +32,14 @@ import { goHome, homeWay, teleport, walkHome, walkThrough } from '../logic/journ
 import { describeEarned, earnDeeds } from '../logic/deeds';
 import { hearthBonus } from '../logic/hearth';
 import { computePlayerStats, createStartLoadout } from '../logic/stats';
-import { loadSettings, otherSide, writeSettings, type Settings } from '../logic/settings';
+import {
+  healthBarsLabel,
+  loadSettings,
+  nextHealthBars,
+  otherSide,
+  writeSettings,
+  type Settings,
+} from '../logic/settings';
 import { BuildPanel } from '../panels/BuildPanel';
 import { MenuPanel } from '../panels/MenuPanel';
 import {
@@ -117,6 +126,8 @@ interface HexView {
   goal: Phaser.GameObjects.Image | null;
   /** What clearing it brings (config/rewards.ts), top right in the hex */
   reward: Phaser.GameObjects.Image | null;
+  /** The "?" of an event hex (only hexes that can hold one; shown when it does on this expedition) */
+  mark: Phaser.GameObjects.Image | null;
 }
 
 export class WorldMapScene extends Phaser.Scene {
@@ -148,6 +159,9 @@ export class WorldMapScene extends Phaser.Scene {
    * without an edge; they are made and dropped as the camera moves.
    */
   private views = new Map<string, HexView>();
+  /** Which hexes hold an event, by hex key, for the expedition they were worked out for */
+  private eventHexes = new Map<string, boolean>();
+  private eventsFor = -1;
   /** How strongly unexplored watchfires glow, by hex key, for the seen hexes they were worked out for */
   private glows = new Map<string, number>();
   private glowsFor: object | null = null;
@@ -214,6 +228,8 @@ export class WorldMapScene extends Phaser.Scene {
     this.reachFor = null;
     this.glows = new Map();
     this.glowsFor = null;
+    this.eventHexes = new Map();
+    this.eventsFor = -1;
     this.mapDrawnFor = null;
     this.seen = null;
     this.hud = [];
@@ -476,14 +492,23 @@ export class WorldMapScene extends Phaser.Scene {
     const fights = h.poi !== 'village' && h.poi !== 'tower';
     const goal = fights ? this.add.image(0, 0, GOALS.icons.survive).setDepth(below + 0.01) : null;
     const reward = fights ? this.add.image(0, 0, REWARDS.icons.embers).setDepth(below + 0.01) : null;
-    const view: HexView = { hex: h, tile, label, herb, goal, reward };
+    const canHoldEvent = h.poi === null && h.ring >= EVENT_HEXES.minRing;
+    const mark = canHoldEvent
+      ? this.add
+          .image(0, 0, EVENT_HEXES.icon)
+          .setDepth(below + 0.02)
+          .setVisible(false)
+      : null;
+    const view: HexView = { hex: h, tile, label, herb, goal, reward, mark };
     // Without this the HUD camera draws them a second time, unscrolled and unzoomed.
     this.hudCam.ignore(this.viewObjects(view));
     return view;
   }
 
   private viewObjects(v: HexView): Phaser.GameObjects.GameObject[] {
-    return [v.tile, v.label, v.herb, v.goal, v.reward].filter((o): o is NonNullable<typeof o> => o !== null);
+    return [v.tile, v.label, v.herb, v.goal, v.reward, v.mark].filter(
+      (o): o is NonNullable<typeof o> => o !== null,
+    );
   }
 
   private dropView(v: HexView): void {
@@ -504,6 +529,7 @@ export class WorldMapScene extends Phaser.Scene {
     v.reward
       ?.setPosition(p.x + this.hexSize * 0.42, p.y - this.hexSize * 0.48)
       .setDisplaySize(18 * this.u, 18 * this.u);
+    v.mark?.setPosition(p.x, p.y - this.hexSize * 0.1).setDisplaySize(24 * this.u, 24 * this.u);
   }
 
   private isWide(): boolean {
@@ -644,8 +670,10 @@ export class WorldMapScene extends Phaser.Scene {
       const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       if (shown) {
-        const goal = segmentForHex(hex, progress.expeditions, isLit(progress, hex.key)).goal;
+        const goal = segmentForHex(hex, progress.expeditions, isLit(progress, hex.key), this.world).goal;
         icon.setTexture(GOALS.icons[goal.kind]);
+        // An event hex shows its "?" in the middle instead.
+        if (goal.kind === 'event') icon.setVisible(false);
       }
     }
     // Rewards show where goals show: next to the player.
@@ -654,8 +682,16 @@ export class WorldMapScene extends Phaser.Scene {
       const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
       const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
-      const reward = shown ? segmentForHex(hex, progress.expeditions).reward : null;
+      const reward = shown ? segmentForHex(hex, progress.expeditions, false, this.world).reward : null;
+      if (shown && !reward) icon.setVisible(false);
       if (reward) icon.setTexture(REWARDS.icons[reward]);
+    }
+    // Event hexes of this expedition: a "?" you can see from afar, until the event is done.
+    for (const { hex, mark } of this.views.values()) {
+      if (!mark) continue;
+      const shown = this.isVisible(hex.key) && !isUsedUp(progress, hex.key) && this.isEventHere(hex);
+      mark.setVisible(shown);
+      if (shown) mark.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
     for (const { hex, label: text } of this.views.values()) {
       if (!text) continue;
@@ -750,6 +786,21 @@ export class WorldMapScene extends Phaser.Scene {
       const now = this.light.get(key) ?? target;
       this.light.set(key, now < target ? Math.min(target, now + step) : Math.max(target, now - step));
     }
+  }
+
+  /** Whether a hex holds an event on this expedition (worked out once per hex and expedition). */
+  private isEventHere(h: WorldHex): boolean {
+    const expedition = this.save.world.expeditions;
+    if (this.eventsFor !== expedition) {
+      this.eventsFor = expedition;
+      this.eventHexes.clear();
+    }
+    let here = this.eventHexes.get(h.key);
+    if (here === undefined) {
+      here = isEventHex(this.world, h, expedition, SEASON.seed);
+      this.eventHexes.set(h.key, here);
+    }
+    return here;
   }
 
   /** How strongly an unexplored watchfire glows (`distantGlow`), worked out once per change of what you have seen. */
@@ -1254,7 +1305,22 @@ export class WorldMapScene extends Phaser.Scene {
             : 'No sideways steps left in this ring: go further out.',
       };
     }
-    const seg = segmentForHex(h, progress.expeditions, isLit(progress, key));
+    const seg = segmentForHex(h, progress.expeditions, isLit(progress, key), this.world);
+    if (seg.goal.kind === 'event') {
+      // What waits there stays a secret until you go in.
+      const note = here
+        ? 'You are here.'
+        : kind === 'blocked'
+          ? 'Too far: travel to a hex next to it first.'
+          : '';
+      return {
+        title: `${BIOMES[h.biome].name} · ?`,
+        goalIcon: EVENT_HEXES.icon,
+        detail:
+          `${ringLabel(h.ring)} · Something waits here, quiet in the dark. No fight to start with.\n${note}`.trim(),
+        action: kind === 'fight' ? { label: 'Go and see', run: () => this.fight(h.hex) } : undefined,
+      };
+    }
     const fireNote =
       h.poi !== 'watchfire'
         ? ''
@@ -1404,8 +1470,8 @@ export class WorldMapScene extends Phaser.Scene {
           run: () => change({ ...settings, lighting: !settings.lighting }),
         },
         {
-          label: `Health bar: ${settings.healthBar ? 'on' : 'off'}`,
-          run: () => change({ ...settings, healthBar: !settings.healthBar }),
+          label: `Health bars: ${healthBarsLabel(settings)}`,
+          run: () => change(nextHealthBars(settings)),
         },
       ],
       hint: 'These settings apply to every fight.',

@@ -10,6 +10,8 @@ export interface LightSource {
   color?: number;
   /** Glow strength (additive, 0..1); LIGHT.glowStrength by default */
   strength?: number;
+  /** A softer glow with no visible edge (torches, events) */
+  soft?: boolean;
 }
 
 interface Target {
@@ -211,6 +213,7 @@ export class LightingSystem {
         radius: LIGHT.torchRadius * flicker(t.x * 0.01, 0.05),
         color: LIGHT.torchColor,
         strength: LIGHT.torchGlow,
+        soft: true,
       });
     }
     lights.push(...this.extraLights());
@@ -219,6 +222,7 @@ export class LightingSystem {
     for (const l of lights) {
       if (used >= MAX_GLOWS) break;
       this.glows[used]
+        .setTexture(l.soft ? 'light-soft' : 'light')
         .setPosition(l.x, l.y)
         .setDisplaySize(l.radius * 2, l.radius * 2)
         .setTint(l.color ?? WARM)

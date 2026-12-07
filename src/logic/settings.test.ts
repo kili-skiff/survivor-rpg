@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { KeyValueStorage } from './save';
-import { defaultSettings, loadSettings, otherSide, parseSettings, writeSettings } from './settings';
+import {
+  defaultSettings,
+  healthBarsLabel,
+  loadSettings,
+  nextHealthBars,
+  otherSide,
+  parseSettings,
+  writeSettings,
+} from './settings';
 
 function memoryStorage(): KeyValueStorage & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -29,18 +37,43 @@ describe('settings', () => {
 
   it('round-trips through storage', () => {
     const storage = memoryStorage();
-    writeSettings(storage, { skillSide: 'left', lighting: false, healthBar: false, villageTipSeen: false });
+    writeSettings(storage, {
+      skillSide: 'left',
+      lighting: false,
+      healthBar: false,
+      enemyBars: true,
+      villageTipSeen: false,
+    });
     expect(loadSettings(storage)).toEqual({
       skillSide: 'left',
       lighting: false,
       healthBar: false,
+      enemyBars: true,
       villageTipSeen: false,
     });
   });
 
+  it('cycles the health bars: you, all, off', () => {
+    let s = defaultSettings();
+    expect(healthBarsLabel(s)).toBe('you');
+    s = nextHealthBars(s);
+    expect(healthBarsLabel(s)).toBe('all');
+    s = nextHealthBars(s);
+    expect(healthBarsLabel(s)).toBe('off');
+    s = nextHealthBars(s);
+    expect(healthBarsLabel(s)).toBe('you');
+    expect(nextHealthBars({ ...s, healthBar: false, enemyBars: true }).enemyBars).toBe(false);
+  });
+
   it('does not touch the save data', () => {
     const storage = memoryStorage();
-    writeSettings(storage, { skillSide: 'left', lighting: true, healthBar: true, villageTipSeen: false });
+    writeSettings(storage, {
+      skillSide: 'left',
+      lighting: true,
+      healthBar: true,
+      enemyBars: false,
+      villageTipSeen: false,
+    });
     expect(storage.data.has('survivor-rpg.save')).toBe(false);
   });
 

@@ -12,10 +12,12 @@ export const GOALS = {
    */
   iconReach: 1,
   /** Symbol of each goal on the map, in the hex panel and next to the counter in a fight (BootScene) */
-  icons: { survive: 'goal-survive', hunt: 'goal-hunt', light: 'goal-light' } satisfies Record<
-    GoalKind,
-    string
-  >,
+  icons: {
+    survive: 'goal-survive',
+    hunt: 'goal-hunt',
+    light: 'goal-light',
+    event: 'event-mark',
+  } satisfies Record<GoalKind, string>,
   /** Hunt: kill this many enemies (at most `killsMax`); no time limit, the spawn director keeps the pressure up */
   hunt: { killsBase: 35, killsPerRing: 25, killsMax: 300 },
   /**

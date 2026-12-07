@@ -15,6 +15,10 @@ export interface GoalState {
   lit?: number;
   /** Whether the watchfire has been found (only for the light goal) */
   found?: boolean;
+  /** Whether all of the event is done (only for the event goal) */
+  eventDone?: boolean;
+  /** Enemies of the event still standing (an ambush or the woken beast); missing while there are none */
+  eventLeft?: number;
 }
 
 /** The hex a goal is rolled for. */
@@ -84,7 +88,11 @@ export function goalProgress(goal: FightGoal, state: GoalState): number {
       ? state.time / goal.durationSec
       : goal.kind === 'hunt'
         ? state.kills / goal.kills
-        : (state.lit ?? 0);
+        : goal.kind === 'event'
+          ? state.eventDone
+            ? 1
+            : 0
+          : (state.lit ?? 0);
   return Math.min(1, Math.max(0, share));
 }
 
@@ -101,6 +109,8 @@ export function goalLabel(goal: FightGoal): string {
       return `Slay ${goal.kills} enemies`;
     case 'light':
       return 'Light the watchfire';
+    case 'event':
+      return 'Something waits here';
   }
 }
 
@@ -125,6 +135,9 @@ export function goalCounter(
       return (state.lit ?? 0) > 0
         ? { text: `Lighting ${Math.floor((state.lit ?? 0) * 100)}%`, warning: false }
         : { text: 'Find the fire', warning: false };
+    case 'event':
+      if (state.eventLeft !== undefined) return { text: `${state.eventLeft} left`, warning: false };
+      return { text: state.eventDone ? 'All is quiet' : 'Explore', warning: false };
   }
 }
 
