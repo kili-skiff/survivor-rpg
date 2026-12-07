@@ -355,6 +355,22 @@ export class EnemySystem {
     }
   }
 
+  /**
+   * An ambush at fixed spots (inside the hut): one enemy at each point, the first `elites` of them elites.
+   * Enemies are not moved ahead of the player while `stayPut` is set.
+   */
+  ambushAt(
+    points: readonly { x: number; y: number }[],
+    elites: number,
+    runTime: number,
+    fightTime: number,
+  ): void {
+    points.forEach((p, i) => this.spawnOne(p.x, p.y, runTime, fightTime, i < elites));
+  }
+
+  /** Enemies stay where they are instead of being moved ahead of the player when out of view (inside the hut) */
+  stayPut = false;
+
   /** One elite of the type `kind` right at (x, y) with `hpMul` times an elite's health (a beast that wakes up). */
   eliteAt(x: number, y: number, kind: EnemyId, runTime: number, fightTime: number, hpMul: number): void {
     this.spawnOne(x, y, runTime, fightTime, true, hpMul, kind);
@@ -417,7 +433,7 @@ export class EnemySystem {
       // Fell behind, well out of view? Move it ahead of the player instead of despawning: the horde stays
       // dense, and there is no long tail of enemies trailing behind.
       const out = outsideView(e.x - px, e.y - py, halfW, halfH, DIRECTOR.recycleMargin);
-      if (d > farDist || (out && now - e.placedAt > graceMs)) {
+      if (!this.stayPut && (d > farDist || (out && now - e.placedAt > graceMs))) {
         const a = recycleAngle(Math.random, heading);
         e.placedAt = now;
         const at = edgeDistance(a, halfW, halfH, DIRECTOR.spawnMargin);

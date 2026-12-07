@@ -70,7 +70,7 @@ src/
   systems/   Gameplay behaviour, one job per file:
     weapons/   one class per weapon + factory in index.ts
     skills/    active skills (e.g. Frost Nova)
-    PlayerController, PlayerHealthBar (small bar under the player's feet), LanternSystem (the carried lantern, also its going out and lighting again), RebirthFx (the burst of fire in the Nest when the watchman wakes up), GroundDecor (plants, stones and bones scattered over the fight ground, placed by `logic/decor.ts`), EnemySystem, PickupSystem, HerbSystem, PotionSystem, LightingSystem,
+    PlayerController, PlayerHealthBar (small bar under the player's feet), EventSystem (what waits on an event hex) and HutInterior (the room inside the hut), LanternSystem (the carried lantern, also its going out and lighting again), RebirthFx (the burst of fire in the Nest when the watchman wakes up), GroundDecor (plants, stones and bones scattered over the fight ground, placed by `logic/decor.ts`), EnemySystem, PickupSystem, HerbSystem, PotionSystem, LightingSystem,
     DamageNumbers, VillageAmbience (sparks, smoke, bats and fog in the walkable village)
   panels/    Village panels (CauldronPanel, MerchantPanel, DeedsPanel, ArmoryPanel, HearthPanel, DialoguePanel, RewardCard) and the build page (BuildPanel: weapons, skills, items and stats; used by the fight's pause menu and the map's menu) and MenuPanel (a pause-style list of buttons): drawn on top of any scene,
              logic lives in logic/
@@ -84,7 +84,7 @@ src/
 public/assets/  Art files served as they are (tiles/ for the world map, sprites/ for fight characters,
                 ground/ for the fight ground, one seamless tile per biome, village/ for the walkable village)
 scripts/lpc/    Builds the character sheets (fighters and villagers) from LPC layers (Python + Pillow; see the script's header)
-scripts/ground/ Generates the ground tiles, the scattered details (`decor.png` atlas) and the soft patches over the ground (Python + Pillow + numpy; our own art, replaceable)
+scripts/ground/ Generates the ground tiles, the scattered details (`decor.png` atlas), the soft patches over the ground and the hut's floor and walls (`build_hut.py`) (Python + Pillow + numpy; our own art, replaceable)
 scripts/village/ Builds the walkable village from LPC packs: map (Tiled JSON), ground tiles, props atlas
                 (Python + Pillow; see the script's header); the art is a first sketch, to be replaced
 ```
@@ -204,7 +204,7 @@ weapon, ores and the blacksmith.
 
 - [ ] Herb garden: plant herbs and harvest more of them, growing in real time, new plants from seeds
 - [ ] Event hexes marked "?" (luck, choice, challenge, encounter). Done: walkable events rolled per
-      expedition (lantern, hut, sleeping beast). Open: feather shrine, dark altar, echo stones
+      expedition (lantern, hut you walk into with a small room inside, sleeping beast). Open: feather shrine, dark altar, echo stones
 - [ ] More bosses, guarding dungeons or important places; seeds as finds that only count once you are home
 
 ### Milestone 4: world and endgame
