@@ -44,6 +44,22 @@ describe('bridges between lights', () => {
     expect(inLitLand(['10,0'], '13,0')).toBe(false);
   });
 
+  it('lights only the straight way across the gap', () => {
+    setLightMode(true);
+    tuneLight({ villageRadius: 0, fireRadius: 2, bridge: 2 });
+    // Beside the gap, not on the way from one fire to the other.
+    expect(inLitLand(['10,0', '17,0'], '13,-1')).toBe(false);
+  });
+
+  it('adds nothing to lights that already touch', () => {
+    setLightMode(true);
+    tuneLight({ villageRadius: 0, fireRadius: 1, bridge: 2 });
+    // A fire two hexes from the village: its light touches the village, so ring 1 stays dark beside it.
+    expect(inLitLand(['2,0'], '1,0')).toBe(true);
+    expect(inLitLand(['2,0'], '0,1')).toBe(false);
+    expect(inLitLand(['2,0'], '-1,0')).toBe(false);
+  });
+
   it('leaves gaps open without a bridge', () => {
     setLightMode(true);
     tuneLight({ villageRadius: 0, fireRadius: 2, bridge: 0 });

@@ -37,11 +37,11 @@ export const LIGHT = {
    */
   villageRadius: 0,
   /** Hexes within this distance of a lit watchfire are lit */
-  fireRadius: 2,
+  fireRadius: 1,
   /**
-   * Gaps between two lights close: a hex is lit too when it lies at most this far outside the light of two
-   * different sources (the village or a watchfire), so patches up to this many hexes apart join. A lone fire
-   * does not grow from it.
+   * Gaps between two lights close: when at most this many dark hexes lie between two lights (the village or
+   * a watchfire), the hexes on the straight way from one to the other are lit, so the patches join. Lights
+   * that already touch, and a lone fire, gain nothing from it.
    */
   bridge: 2,
   /**

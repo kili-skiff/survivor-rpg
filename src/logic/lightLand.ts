@@ -3,7 +3,7 @@
 // with it off the map plays as before. Pure and tested.
 
 import { LIGHT } from '../config/world';
-import { hexDistance, hexKey, hexNeighbors, ORIGIN, parseHexKey } from './hex';
+import { type Hex, hexDistance, hexKey, hexNeighbors, ORIGIN, parseHexKey } from './hex';
 
 export interface LightSettings {
   villageRadius: number;
@@ -37,19 +37,35 @@ export function lightSettings(): LightSettings {
 
 /**
  * Whether a hex is lit land: within `villageRadius` of the village or `fireRadius` of a lit watchfire, or in a
- * gap between two of these lights (at most `bridge` hexes outside the light of each). Always false while the
- * mode is off.
+ * gap between two of these lights: when at most `bridge` dark hexes lie between them, the hexes on the
+ * straight way from one to the other are lit. Lights that already touch gain nothing. Always false while
+ * the mode is off.
  */
 export function inLitLand(litWatchfires: readonly string[], key: string): boolean {
   if (!on) return false;
   const hex = parseHexKey(key);
-  // How far outside each light the hex lies (0 or less: inside it).
-  const outside = [
-    hexDistance(hex, ORIGIN) - settings.villageRadius,
-    ...litWatchfires.map((fire) => hexDistance(hex, parseHexKey(fire)) - settings.fireRadius),
+  const lights = [
+    { at: ORIGIN, radius: settings.villageRadius },
+    ...litWatchfires.map((fire) => ({ at: parseHexKey(fire), radius: settings.fireRadius })),
   ];
-  if (outside.some((d) => d <= 0)) return true;
-  return outside.filter((d) => d <= settings.bridge).length >= 2;
+  // The lights close enough to matter, with the hex's distance to each.
+  const near: { at: Hex; radius: number; d: number }[] = [];
+  for (const light of lights) {
+    const d = hexDistance(hex, light.at);
+    if (d <= light.radius) return true;
+    if (d <= light.radius + settings.bridge) near.push({ ...light, d });
+  }
+  for (let i = 0; i < near.length; i++) {
+    for (let j = i + 1; j < near.length; j++) {
+      const a = near[i];
+      const b = near[j];
+      const apart = hexDistance(a.at, b.at);
+      const gap = apart - a.radius - b.radius - 1;
+      // On the straight way between them, across a real gap that is short enough.
+      if (gap > 0 && gap <= settings.bridge && a.d + b.d === apart) return true;
+    }
+  }
+  return false;
 }
 
 /** How far around a light its land can reach, gaps included: for looking up the lit hexes near it. */
