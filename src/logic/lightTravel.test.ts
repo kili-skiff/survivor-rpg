@@ -5,7 +5,7 @@ import { setLightMode, tuneLight } from './lightLand';
 import { brightHexes } from './mapLight';
 import { emptySave, type SaveData } from './save';
 import { createStartLoadout } from './stats';
-import { homeIsFree, isDeadEnd, isLitLand, travelKind, walkTo } from './worldProgress';
+import { homeIsFree, isDeadEnd, isLitLand, launchHexFor, travelKind, walkTo } from './worldProgress';
 import { allHexes, generateWorld } from './worldgen';
 
 const world = generateWorld('light-test', 1, 8);
@@ -83,6 +83,29 @@ describe('lit land', () => {
     expect(back.world.expedition).toBeNull();
     expect(back.stash.moonbloom).toBe(2);
     expect(back.world.position).toBe(hexKey(edge));
+  });
+
+  it('jumps to any lit hex and straight into any dark hex at the edge from anywhere in the light', () => {
+    lightOn();
+    const save = standingOn(ORIGIN, [fire.key]);
+    const farLit = hexNeighbors(fire.hex)[0];
+    expect(travelKind(world, save.world, farLit)).toBe('walk');
+    const edgeDark = hexesAround(fire.hex, 3).find(
+      (h) => hexDistance(h, fire.hex) === 3 && !isLitLand(save.world, hexKey(h)),
+    )!;
+    expect(travelKind(world, save.world, edgeDark)).toBe('fight');
+    const launch = launchHexFor(save.world, edgeDark)!;
+    expect(isLitLand(save.world, hexKey(launch))).toBe(true);
+    expect(hexDistance(launch, edgeDark)).toBe(1);
+  });
+
+  it('does not jump into the dark from the dark', () => {
+    lightOn();
+    const edge = { q: 1, r: 0 };
+    const dark = hexNeighbors(edge).find((n) => hexDistance(n, ORIGIN) === 2)!;
+    const { save } = finishFight(standingOn(edge), world, dark, 'cleared', build, {});
+    const far = hexesAround(ORIGIN, 2).find((h) => hexDistance(h, dark) > 1 && hexDistance(h, ORIGIN) === 2)!;
+    expect(travelKind(world, save.world, far)).toBe('blocked');
   });
 
   it('changes nothing while the mode is off', () => {

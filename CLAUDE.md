@@ -152,7 +152,9 @@ before it is built, and a playtest closes it. The milestones below them are the 
       sets out, walking back into the light ends the expedition, going home is free in the light, and fights
       right past the edge play easier (`edgeRing`, `playsAsRing`), growing to the real ring with every step into
       the dark; gaps of up to `LIGHT.bridge` hexes between two lights close; the hexes you can enter show the
-      ring they play as, and the village has a warm ring on the map
+      ring they play as, and the village has a warm ring on the map; from anywhere in the light you jump to any
+      lit hex or straight into any dark hex at its edge (`launchHexFor`), and lit land with its edge is always
+      shown on the map (`litLandAndEdge`)
 - [ ] B2, Hearts, bosses and enemies: a Heart of the Night with its grounds and a boss per near biome region,
       a new main weapon from every boss, the blacksmith freed by the first boss, elites with a mechanic,
       one or two new enemy types per beta biome

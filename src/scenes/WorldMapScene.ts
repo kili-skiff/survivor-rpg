@@ -13,8 +13,10 @@ import { herbForecast } from '../logic/herbs';
 import { questGoals, questMarked, questRevealed, questsAfterMove, toggleTracking } from '../logic/quests';
 import { BIOME_TILES, POI_TILES, TILESET } from '../config/tiles';
 import {
+  areNeighbors,
   hexEquals,
   hexDistance,
+  hexesAround,
   hexesInRectFlat,
   hexKey,
   hexNeighbors,
@@ -25,12 +27,12 @@ import {
   type Hex,
 } from '../logic/hex';
 import { footstepsOf, type Footstep } from '../logic/footsteps';
-import { brightHexes, distantGlow } from '../logic/mapLight';
+import { brightHexes, distantGlow, litLandAndEdge } from '../logic/mapLight';
 import { hash32 } from '../logic/rng';
 import { loadSave, safeStorage, writeSave, type SaveData } from '../logic/save';
 import { lootCount, lootGained } from '../logic/expedition';
 import { goHome, homeWay, teleport, walkHome, walkInLight, walkThrough } from '../logic/journey';
-import { lightModeOn, lightSettings, playsAsRing } from '../logic/lightLand';
+import { lightModeOn, lightReach, lightSettings, playsAsRing } from '../logic/lightLand';
 import { describeEarned, earnDeeds } from '../logic/deeds';
 import { hearthBonus } from '../logic/hearth';
 import { computePlayerStats, createStartLoadout } from '../logic/stats';
@@ -48,6 +50,7 @@ import {
   blockedBecause,
   isAtHome,
   isLitLand,
+  launchHexFor,
   isCleared,
   isDeadEnd,
   isLit,
@@ -174,6 +177,7 @@ export class WorldMapScene extends Phaser.Scene {
   private views = new Map<string, HexView>();
   /** Lit land (prototype): how hard the hexes you can enter are, as the ring they play as; one per neighbour */
   private dangerLabels: Phaser.GameObjects.Text[] = [];
+  private enterable: { progress: WorldProgress; stamp: string; keys: string[] } | null = null;
   /** Which hexes hold an event, by hex key, for the expedition they were worked out for */
   private eventHexes = new Map<string, boolean>();
   private eventsFor = -1;
@@ -267,21 +271,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.footsteps = [];
     this.outlines = this.add.graphics().setDepth(0.5);
     this.dangerLabels = [];
-    for (let i = 0; i < 6; i++) {
-      const t = this.add
-        .text(0, 0, '', {
-          fontFamily: FONT,
-          fontStyle: 'bold',
-          color: '#fde68a',
-          stroke: '#000000',
-          strokeThickness: 4,
-        })
-        .setOrigin(0.5)
-        // Above the fog, so the number reads even where the night drifts over the hex.
-        .setDepth(2.9)
-        .setVisible(false);
-      this.dangerLabels.push(t);
-    }
+    this.enterable = null;
     this.fires = this.add.graphics().setDepth(0.6);
     this.hudCam = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.questArrows = this.add.graphics().setDepth(9).setScrollFactor(0);
@@ -308,7 +298,6 @@ export class WorldMapScene extends Phaser.Scene {
       this.fires,
       this.marker,
       this.lanternChain,
-      ...this.dangerLabels,
       ...(this.mapLantern ? [this.mapLantern] : []),
       // The hexes' tiles and symbols are hidden from it as they are made (see makeView).
       ...this.fog.objects(),
@@ -756,22 +745,61 @@ export class WorldMapScene extends Phaser.Scene {
    * right past the edge of the light), so the danger shows without counting rings from the village.
    */
   private drawDanger(progress: WorldProgress): void {
-    const labels = this.dangerLabels;
     let used = 0;
     if (lightModeOn()) {
       const cleared = progress.expedition?.cleared.length ?? 0;
-      for (const n of hexNeighbors(parseHexKey(progress.position))) {
-        const h = this.world.hexes.get(hexKey(n));
-        if (!h || !this.isVisible(h.key) || !this.canEnter(n) || used >= labels.length) continue;
-        const p = hexToPixelFlat(n, this.hexSize);
-        labels[used++]
+      for (const key of this.enterableFor(progress)) {
+        const h = this.world.hexes.get(key);
+        if (!h || !this.isVisible(key)) continue;
+        if (used >= this.dangerLabels.length) this.dangerLabels.push(this.makeDangerLabel());
+        const p = hexToPixelFlat(h.hex, this.hexSize);
+        this.dangerLabels[used++]
           .setText(String(playsAsRing(h.ring, cleared)))
           .setFontSize(Math.round(17 * this.u))
           .setPosition(p.x - this.hexSize * 0.42, p.y + this.hexSize * 0.4)
           .setVisible(true);
       }
     }
-    for (let i = used; i < labels.length; i++) labels[i].setVisible(false);
+    for (let i = used; i < this.dangerLabels.length; i++) this.dangerLabels[i].setVisible(false);
+  }
+
+  /**
+   * The hexes a fight can be entered in from where you stand: the neighbours, and in the light every dark hex
+   * at its edge. Worked out again only when the progress or the light changes.
+   */
+  private enterableFor(progress: WorldProgress): string[] {
+    const stamp = `${lightSettings().fireRadius}/${lightSettings().bridge}`;
+    if (this.enterable && this.enterable.progress === progress && this.enterable.stamp === stamp) {
+      return this.enterable.keys;
+    }
+    const candidates = new Set<string>();
+    for (const n of hexNeighbors(parseHexKey(progress.position))) candidates.add(hexKey(n));
+    if (isLitLand(progress, progress.position)) {
+      const reach = lightReach() + 1;
+      for (const center of [hexKey(ORIGIN), ...progress.litWatchfires]) {
+        for (const h of hexesAround(parseHexKey(center), reach)) candidates.add(hexKey(h));
+      }
+    }
+    const keys = [...candidates].filter((k) => this.canEnter(parseHexKey(k)));
+    this.enterable = { progress, stamp, keys };
+    return keys;
+  }
+
+  private makeDangerLabel(): Phaser.GameObjects.Text {
+    const t = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontStyle: 'bold',
+        color: '#fde68a',
+        stroke: '#000000',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      // Above the fog, so the number reads even where the night drifts over the hex.
+      .setDepth(2.9)
+      .setVisible(false);
+    this.hudCam.ignore(t);
+    return t;
   }
 
   /** The ring of a hex for the info panel, and with lit land how hard its fight plays from here. */
@@ -1027,6 +1055,7 @@ export class WorldMapScene extends Phaser.Scene {
     if (last && last.world === world && last.quests === quests && last.value.all === all) return last.value;
     const keys = new Set(world.discovered);
     for (const key of questRevealed(quests, this.world, world)) keys.add(key);
+    for (const key of litLandAndEdge(world)) keys.add(key);
     const value = { all, keys };
     this.seen = { world, quests, value };
     return value;
@@ -1224,6 +1253,7 @@ export class WorldMapScene extends Phaser.Scene {
     const u = this.u;
     const refresh = () => {
       this.brightFor = null;
+      this.seen = null;
       this.selected = null;
       this.buildHud();
     };
@@ -1735,6 +1765,11 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   private fight(hex: Hex): void {
+    // Lit land (prototype): a dark hex at the light's edge further away: first step onto the lit hex next to it.
+    if (lightModeOn() && !areNeighbors(parseHexKey(this.save.world.position), hex)) {
+      const launch = launchHexFor(this.save.world, hex);
+      if (launch) this.commit(walkInLight(this.save, launch));
+    }
     const data: GameSceneData = { hexKey: hexKey(hex) };
     this.scene.start('Game', data);
   }

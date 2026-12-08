@@ -23,13 +23,12 @@ export function brightHexes(world: World, progress: WorldProgress): Set<string> 
   addWithRing(hexKey(ORIGIN));
   for (const key of progress.litWatchfires) addWithRing(key);
   for (const key of progress.expedition?.cleared ?? []) bright.add(key);
-  // Lit land (prototype): the land around the village and the lit watchfires, at full brightness.
+  // Lit land (prototype): the land around the village and the lit watchfires, at full brightness; standing
+  // in the light, every dark hex at its edge can be entered, so those stand out too.
   if (lightModeOn()) {
-    const reach = lightReach();
-    for (const center of [hexKey(ORIGIN), ...progress.litWatchfires]) {
-      for (const h of hexesAround(parseHexKey(center), reach)) {
-        if (isLitLand(progress, hexKey(h))) bright.add(hexKey(h));
-      }
+    const inLight = isLitLand(progress, progress.position);
+    for (const key of litLandAndEdge(progress)) {
+      if (inLight || isLitLand(progress, key)) bright.add(key);
     }
   }
   // Teleports only ever go between the village and lit watchfires.
@@ -52,4 +51,23 @@ export function distantGlow(fire: Hex, seen: (key: string) => boolean, range: nu
     return Math.max(0, 1 - (d - 1) / range);
   }
   return 0;
+}
+
+/**
+ * Lit land (prototype) and the dark hexes right at its edge. The map shows them always, also where the fog
+ * was never lifted: your own land and its border are known. Empty while the mode is off.
+ */
+export function litLandAndEdge(progress: WorldProgress): Set<string> {
+  const out = new Set<string>();
+  if (!lightModeOn()) return out;
+  const reach = lightReach();
+  for (const center of [hexKey(ORIGIN), ...progress.litWatchfires]) {
+    for (const h of hexesAround(parseHexKey(center), reach)) {
+      const key = hexKey(h);
+      if (!isLitLand(progress, key)) continue;
+      out.add(key);
+      for (const n of hexNeighbors(h)) out.add(hexKey(n));
+    }
+  }
+  return out;
 }
