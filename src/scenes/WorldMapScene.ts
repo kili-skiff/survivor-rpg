@@ -697,11 +697,14 @@ export class WorldMapScene extends Phaser.Scene {
       icon.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
     // Goals change with every expedition, so the symbols follow the current one. They only show next to
-    // the player.
+    // the player, and in the light on every dark hex at its edge you can set out into.
     const at = parseHexKey(progress.position);
+    const edge = isLitLand(progress, progress.position) ? new Set(this.enterableFor(progress)) : null;
+    const nearYou = (key: string, hex: Hex) =>
+      hexDistance(at, hex) <= GOALS.iconReach || (edge !== null && edge.has(key));
     for (const { hex, goal: icon } of this.views.values()) {
       if (!icon) continue;
-      const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
+      const near = nearYou(hex.key, hex.hex);
       const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       if (shown) {
@@ -712,10 +715,10 @@ export class WorldMapScene extends Phaser.Scene {
       }
     }
     this.drawDanger(progress);
-    // Rewards show where goals show: next to the player.
+    // Rewards show where goals show.
     for (const { hex, reward: icon } of this.views.values()) {
       if (!icon) continue;
-      const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
+      const near = nearYou(hex.key, hex.hex);
       const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       const reward = shown ? segmentForHex(hex, progress.expeditions, false, this.world).reward : null;
@@ -769,7 +772,8 @@ export class WorldMapScene extends Phaser.Scene {
    * at its edge. Worked out again only when the progress or the light changes.
    */
   private enterableFor(progress: WorldProgress): string[] {
-    const stamp = `${lightSettings().fireRadius}/${lightSettings().bridge}/${lightSettings().pocketMax}`;
+    const { villageRadius, fireRadius, bridge, pocketMax } = lightSettings();
+    const stamp = `${villageRadius}/${fireRadius}/${bridge}/${pocketMax}`;
     if (this.enterable && this.enterable.progress === progress && this.enterable.stamp === stamp) {
       return this.enterable.keys;
     }
