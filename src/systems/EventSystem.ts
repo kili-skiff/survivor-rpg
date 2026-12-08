@@ -80,7 +80,7 @@ export class EventSystem {
           repeat: -1,
         });
       }
-      scene.add.ellipse(this.x, this.y, 26, 8, 0x000000, 0.35).setDepth(1.4);
+      this.shadow = scene.add.ellipse(this.x, this.y, 18, 6, 0x000000, 0.35).setDepth(1.4);
       this.image = scene.add
         .sprite(this.x, this.y, VILLAGE_ASSETS.props.key, LANTERN_FRAMES[0])
         .setOrigin(0.5, 0.95)
@@ -121,13 +121,20 @@ export class EventSystem {
     this.gone = true;
     this.stopSleeping();
     const image = this.image;
+    const shadow = this.shadow;
     this.scene.tweens.add({
-      targets: image,
+      targets: shadow ? [image, shadow] : image,
       alpha: 0,
       duration: 400,
-      onComplete: () => image.setVisible(false),
+      onComplete: () => {
+        image.setVisible(false);
+        shadow?.setVisible(false);
+      },
     });
   }
+
+  /** The shadow under the lantern, which goes with it */
+  private shadow: Phaser.GameObjects.Ellipse | null = null;
 
   /** The beast gets up (its fall played backwards); `onAwake` runs when it stands, and the sprite is removed. */
   wake(onAwake: () => void): void {
