@@ -3,7 +3,7 @@ import { LANTERN } from '../config/balance';
 import { FOOTSTEPS } from '../config/footsteps';
 import { LANTERN_LOOKS, lanternLook, type LanternLook } from '../config/merchant';
 import { MAP_FOG } from '../config/mapFog';
-import { BIOMES, DEEP_DARK, POIS, SEASON, WORLD } from '../config/world';
+import { BIOMES, DEEP_DARK, PATH, POIS, SEASON, WORLD } from '../config/world';
 import { EVENT_HEXES } from '../config/events';
 import { isEventHex } from '../logic/events';
 import { isDeepDark } from '../logic/deepDark';
@@ -17,6 +17,7 @@ import {
   hexDistance,
   hexesInRectFlat,
   hexKey,
+  hexNeighbors,
   hexToPixelFlat,
   ORIGIN,
   parseHexKey,
@@ -24,11 +25,13 @@ import {
   type Hex,
 } from '../logic/hex';
 import { footstepsOf, type Footstep } from '../logic/footsteps';
-import { brightHexes, distantGlow } from '../logic/mapLight';
+import { brightHexes, distantGlow, litLandAndEdge } from '../logic/mapLight';
 import { hash32 } from '../logic/rng';
 import { loadSave, safeStorage, writeSave, type SaveData } from '../logic/save';
 import { lootCount, lootGained } from '../logic/expedition';
-import { goHome, homeWay, teleport, walkHome, walkThrough } from '../logic/journey';
+import { goHome, homeWay, teleport, walkHome, walkInLight, walkThrough } from '../logic/journey';
+import { lightModeOn, lightSettings, playsAsRing } from '../logic/lightLand';
+import { toRoman } from '../logic/roman';
 import { describeEarned, earnDeeds } from '../logic/deeds';
 import { hearthBonus } from '../logic/hearth';
 import { computePlayerStats, createStartLoadout } from '../logic/stats';
@@ -45,6 +48,7 @@ import { MenuPanel } from '../panels/MenuPanel';
 import {
   blockedBecause,
   isAtHome,
+  isLitLand,
   isCleared,
   isDeadEnd,
   isLit,
@@ -59,7 +63,18 @@ import { REWARDS } from '../config/rewards';
 import { rewardLabel } from '../logic/rewards';
 import { allHexes, seasonWorld, segmentForHex, type World, type WorldHex } from '../logic/worldgen';
 import { DEV_FIRES_RADIUS, jumpTo, toggleAllWatchfires } from '../dev/devLogic'; // DEV:
-import { cyclePathDev, loadPathDev } from '../dev/devPath'; // DEV:
+import { cyclePathDev, loadPathDev, resetPathDev } from '../dev/devPath'; // DEV:
+import {
+  cycleBridgeDev,
+  cycleEdgeDev,
+  cycleFireRadiusDev,
+  cyclePocketsDev,
+  edgeStart,
+  lightDevIsDefault,
+  loadLightDev,
+  resetLightDev,
+  toggleLightDev,
+} from '../dev/devLight'; // DEV:
 import { sidewaysLimit } from '../logic/pathRule';
 import { devButtonStyle, isDevMode } from '../dev/devMode'; // DEV:
 import { safeArea, viewportSize, type SafeArea } from '../ui/display';
@@ -69,6 +84,10 @@ import { expeditionHome } from '../dev/expeditionStatsStore'; // DEV:
 import type { GameSceneData } from './GameScene';
 import type { VillageSceneData } from './VillageScene';
 
+/** Lit land (prototype) on the map: warm, like the light of the fires. */
+const LIT_LAND_TINT = 0xffdca8;
+/** With lit land on, the dark hexes you can see are cold and dim, so the edge of your light stands out. */
+const DARK_LAND_TINT = 0x7880b0;
 const FOG_FILL = 0x17141f;
 const FOG_EDGE = 0x2b2638;
 const VILLAGE_FILL = 0x8a6a2a;
@@ -159,6 +178,9 @@ export class WorldMapScene extends Phaser.Scene {
    * without an edge; they are made and dropped as the camera moves.
    */
   private views = new Map<string, HexView>();
+  /** Lit land (prototype): how hard the hexes you can enter are, as the ring they play as; one per neighbour */
+  private dangerLabels: Phaser.GameObjects.Text[] = [];
+  private enterable: { progress: WorldProgress; stamp: string; keys: string[] } | null = null;
   /** Which hexes hold an event, by hex key, for the expedition they were worked out for */
   private eventHexes = new Map<string, boolean>();
   private eventsFor = -1;
@@ -219,6 +241,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   create(): void {
     loadPathDev(); // DEV: the sideways-steps switch
+    loadLightDev(); // DEV: the lit land prototype
     this.world = seasonWorld();
     this.save = loadSave(safeStorage());
     this.selected = null;
@@ -250,6 +273,8 @@ export class WorldMapScene extends Phaser.Scene {
     this.footprintsFor = null;
     this.footsteps = [];
     this.outlines = this.add.graphics().setDepth(0.5);
+    this.dangerLabels = [];
+    this.enterable = null;
     this.fires = this.add.graphics().setDepth(0.6);
     this.hudCam = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.questArrows = this.add.graphics().setDepth(9).setScrollFactor(0);
@@ -617,7 +642,13 @@ export class WorldMapScene extends Phaser.Scene {
       image.setVisible(discovered);
       if (discovered) {
         // The deep dark beyond the tower stays darker and colder, even when lit.
-        const full = isDeepDark(hex.ring) ? DEEP_DARK.mapTint : 0xffffff;
+        const full = isLitLand(progress, hex.key)
+          ? LIT_LAND_TINT
+          : isDeepDark(hex.ring)
+            ? DEEP_DARK.mapTint
+            : lightModeOn()
+              ? DARK_LAND_TINT
+              : 0xffffff;
         image.setTint(mixColor(MAP_FOG.dim.tint, full, this.lightOf(hex.key)));
       }
     }
@@ -630,6 +661,14 @@ export class WorldMapScene extends Phaser.Scene {
       const p = hexToPixelFlat(this.selected, this.hexSize);
       o.lineStyle(3.5 * u, 0xffffff, 1);
       this.hexPath(o, p.x, p.y, this.hexSize - 3 * u);
+      o.strokePath();
+    }
+
+    // Lit land (prototype): the village gets a warm ring, so home is easy to find on the map.
+    if (lightModeOn()) {
+      const p = hexToPixelFlat(ORIGIN, this.hexSize);
+      o.lineStyle(4 * u, COLORS.accent, 0.55 + 0.45 * pulse);
+      this.hexPath(o, p.x, p.y, this.hexSize - 4 * u);
       o.strokePath();
     }
 
@@ -664,9 +703,10 @@ export class WorldMapScene extends Phaser.Scene {
     // Goals change with every expedition, so the symbols follow the current one. They only show next to
     // the player.
     const at = parseHexKey(progress.position);
+    const nearYou = (_key: string, hex: Hex) => hexDistance(at, hex) <= GOALS.iconReach;
     for (const { hex, goal: icon } of this.views.values()) {
       if (!icon) continue;
-      const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
+      const near = nearYou(hex.key, hex.hex);
       const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       if (shown) {
@@ -676,10 +716,11 @@ export class WorldMapScene extends Phaser.Scene {
         if (goal.kind === 'event') icon.setVisible(false);
       }
     }
-    // Rewards show where goals show: next to the player.
+    this.drawDanger(progress);
+    // Rewards show where goals show.
     for (const { hex, reward: icon } of this.views.values()) {
       if (!icon) continue;
-      const near = hexDistance(at, hex.hex) <= GOALS.iconReach;
+      const near = nearYou(hex.key, hex.hex);
       const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       const reward = shown ? segmentForHex(hex, progress.expeditions, false, this.world).reward : null;
@@ -689,7 +730,11 @@ export class WorldMapScene extends Phaser.Scene {
     // Event hexes of this expedition: a "?" you can see from afar, until the event is done.
     for (const { hex, mark } of this.views.values()) {
       if (!mark) continue;
-      const shown = this.isVisible(hex.key) && !isUsedUp(progress, hex.key) && this.isEventHere(hex);
+      const shown =
+        this.isVisible(hex.key) &&
+        !isUsedUp(progress, hex.key) &&
+        !isLitLand(progress, hex.key) &&
+        this.isEventHere(hex);
       mark.setVisible(shown);
       if (shown) mark.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
@@ -699,6 +744,69 @@ export class WorldMapScene extends Phaser.Scene {
       text.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
       text.setColor(isLit(progress, hex.key) ? css(COLORS.accent) : '#ffffff');
     }
+  }
+
+  /**
+   * Lit land (prototype): on every hex you can enter, the ring its fight plays as in Roman numerals at the
+   * bottom (easier right past the edge of the light), so the danger shows without counting rings.
+   */
+  private drawDanger(progress: WorldProgress): void {
+    let used = 0;
+    if (lightModeOn()) {
+      const cleared = progress.expedition?.cleared.length ?? 0;
+      for (const key of this.enterableFor(progress)) {
+        const h = this.world.hexes.get(key);
+        if (!h || !this.isVisible(key)) continue;
+        if (used >= this.dangerLabels.length) this.dangerLabels.push(this.makeDangerLabel());
+        const p = hexToPixelFlat(h.hex, this.hexSize);
+        this.dangerLabels[used++]
+          .setText(toRoman(playsAsRing(h.ring, cleared)))
+          .setFontSize(Math.round(12 * this.u))
+          .setPosition(p.x, p.y + this.hexSize * 0.5)
+          .setVisible(true);
+      }
+    }
+    for (let i = used; i < this.dangerLabels.length; i++) this.dangerLabels[i].setVisible(false);
+  }
+
+  /**
+   * The hexes a fight can be entered in from where you stand: the neighbours, and in the light every dark hex
+   * at its edge. Worked out again only when the progress or the light changes.
+   */
+  private enterableFor(progress: WorldProgress): string[] {
+    const { villageRadius, fireRadius, bridge, pocketMax } = lightSettings();
+    const stamp = `${villageRadius}/${fireRadius}/${bridge}/${pocketMax}`;
+    if (this.enterable && this.enterable.progress === progress && this.enterable.stamp === stamp) {
+      return this.enterable.keys;
+    }
+    const keys = hexNeighbors(parseHexKey(progress.position))
+      .filter((h) => this.canEnter(h))
+      .map((h) => hexKey(h));
+    this.enterable = { progress, stamp, keys };
+    return keys;
+  }
+
+  private makeDangerLabel(): Phaser.GameObjects.Text {
+    const t = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontStyle: 'bold',
+        color: '#fde68a',
+        stroke: '#000000',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      // Above the fog, so the number reads even where the night drifts over the hex.
+      .setDepth(2.9)
+      .setVisible(false);
+    this.hudCam.ignore(t);
+    return t;
+  }
+
+  /** The ring of a hex for the info panel, and with lit land how hard its fight plays from here. */
+  private dangerText(ring: number): string {
+    const plays = playsAsRing(ring, this.save.world.expedition?.cleared.length ?? 0);
+    return plays === ring ? ringLabel(ring) : `${ringLabel(ring)}, plays as ring ${plays}`;
   }
 
   /** True when a fight can be entered in this hex from where you stand; goals and rewards show only there. */
@@ -948,6 +1056,7 @@ export class WorldMapScene extends Phaser.Scene {
     if (last && last.world === world && last.quests === quests && last.value.all === all) return last.value;
     const keys = new Set(world.discovered);
     for (const key of questRevealed(quests, this.world, world)) keys.add(key);
+    for (const key of litLandAndEdge(world)) keys.add(key);
     const value = { all, keys };
     this.seen = { world, quests, value };
     return value;
@@ -1025,11 +1134,18 @@ export class WorldMapScene extends Phaser.Scene {
       color: css(COLORS.accent),
     });
     if (isDevMode()) {
-      // DEV: reveal and light all watchfires, side by side in the header.
-      const reveal = this.devRevealButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 14 * u);
-      this.devFiresButton(reveal.x - reveal.width - 8 * u, this.sa.top + 14 * u);
-      // Below the other two, level with the status line: the row above would cover the title.
-      this.devPathButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 44 * u);
+      // DEV: the dev buttons fold away behind one, so a stray tap while playing changes nothing.
+      const open = this.registry.get('devMapOpen') === true;
+      const fold = this.devFoldButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 14 * u, open);
+      if (open) {
+        // Reveal and light all watchfires, side by side in the header, left of the fold button.
+        const reveal = this.devRevealButton(fold.x - fold.width - 8 * u, this.sa.top + 14 * u);
+        this.devFiresButton(reveal.x - reveal.width - 8 * u, this.sa.top + 14 * u);
+        // Below the others, level with the status line: the row above would cover the title.
+        this.devPathButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 44 * u);
+        // On the left below the header: the header's rows are full on a phone.
+        this.devLightButtons(left, this.headerH + 10 * u);
+      }
     }
     this.menuButton(W - this.sa.right - 16 * u - 20 * u, this.sa.top + 14 * u + 20 * u);
     if (questGoals(this.save.quests, this.world, this.save.world).length > 0) {
@@ -1138,6 +1254,78 @@ export class WorldMapScene extends Phaser.Scene {
     });
   }
 
+  // DEV: the lit land prototype (docs/beta.md, B1): on or off, a watchfire's light radius, the easier edge.
+  private devLightButtons(left: number, y: number): void {
+    const u = this.u;
+    const refresh = () => {
+      this.brightFor = null;
+      this.seen = null;
+      this.selected = null;
+      this.buildHud();
+    };
+    const on = lightModeOn();
+    const buttons: { label: string; active: boolean; run: () => void }[] = [
+      {
+        label: on ? `DEV  light, village r${lightSettings().villageRadius}` : 'DEV  light off',
+        active: on,
+        run: toggleLightDev,
+      },
+    ];
+    if (on) {
+      buttons.push(
+        { label: `fire r${lightSettings().fireRadius}`, active: true, run: cycleFireRadiusDev },
+        { label: `edge -${edgeStart()}`, active: edgeStart() > 0, run: cycleEdgeDev },
+        {
+          label: `bridge ${lightSettings().bridge}`,
+          active: lightSettings().bridge > 0,
+          run: cycleBridgeDev,
+        },
+        {
+          label: lightSettings().pocketMax > 0 ? 'pockets on' : 'pockets off',
+          active: lightSettings().pocketMax > 0,
+          run: cyclePocketsDev,
+        },
+      );
+    }
+    // Back to the config values: the lit land on with `LIGHT`, and the path rule's sideways steps.
+    const isDefault = lightDevIsDefault() && sidewaysLimit() === PATH.sidewaysStepsPerRing;
+    buttons.push({
+      label: isDefault ? 'defaults ✓' : 'reset to defaults',
+      active: !isDefault,
+      run: () => {
+        resetLightDev();
+        resetPathDev();
+      },
+    });
+    // Wraps to a second row before it reaches the quest button on the right.
+    const maxRight = this.scale.width - this.sa.right - 150 * u;
+    let x = left;
+    let row = y;
+    for (const b of buttons) {
+      const t = this.text(x, row, b.label, 12, devButtonStyle(u, b.active));
+      if (x > left && x + t.width > maxRight) {
+        x = left;
+        row += t.height + 6 * u;
+        t.setPosition(x, row);
+      }
+      t.setInteractive({ useHandCursor: true }).on('pointerup', () => {
+        b.run();
+        refresh();
+      });
+      x += t.width + 8 * u;
+    }
+  }
+
+  // DEV: opens and folds away the map's dev buttons; folded by default.
+  private devFoldButton(x: number, y: number, open: boolean): Phaser.GameObjects.Text {
+    const t = this.text(x, y, open ? 'DEV  ▾' : 'DEV  ▸', 12, devButtonStyle(this.u, open)).setOrigin(1, 0);
+    t.setInteractive({ useHandCursor: true }).on('pointerup', () => {
+      this.registry.set('devMapOpen', !open);
+      this.buildHud();
+    });
+    return t;
+  }
+
   /** Dev mode only: shows the whole map without saving anything as discovered. */
   // DEV: lifts the fog on screen only; nothing is saved as discovered.
   private devRevealButton(x: number, y: number): Phaser.GameObjects.Text {
@@ -1209,6 +1397,14 @@ export class WorldMapScene extends Phaser.Scene {
         : way === 'feather'
           ? 'Move on, or burn a Phoenix Feather to go home with all your loot.'
           : 'No way home from here without a Phoenix Feather: reach a lit watchfire or the land next to the village.';
+    if (!this.selected && isLitLand(progress, progress.position)) {
+      return {
+        title: 'Your land',
+        detail:
+          'You stand in your light. Walk freely through it to its edge, then tap a dark hex next to you to set out: the first fights past the edge are easier.',
+        action: goHome,
+      };
+    }
     if (!this.selected) {
       return {
         title: 'Choose your path',
@@ -1270,6 +1466,23 @@ export class WorldMapScene extends Phaser.Scene {
         action: here ? { label: 'Enter village', run: () => this.enterVillage() } : homeAction,
       };
     }
+    // Lit land (prototype): no fights; walked through, or travelled to at a lit watchfire.
+    if (isLitLand(progress, key) && kind !== 'teleport') {
+      return {
+        title: `${BIOMES[h.biome].name}${h.poi ? ` · ${POIS[h.poi].name}` : ''} · Your land`,
+        detail: here
+          ? 'You stand in your light. Walk to its edge, then tap a dark hex next to you to set out.'
+          : kind === 'walk'
+            ? 'Lit land: no fights here.'
+            : 'Lit land: walk closer through your light.',
+        herbs,
+        action: here
+          ? goHome
+          : kind === 'walk'
+            ? { label: 'Walk here', run: () => this.walk(h.hex) }
+            : undefined,
+      };
+    }
     if (kind === 'teleport') {
       return {
         title: `${BIOMES[h.biome].name} · Watchfire`,
@@ -1317,7 +1530,7 @@ export class WorldMapScene extends Phaser.Scene {
         title: `${BIOMES[h.biome].name} · ?`,
         goalIcon: EVENT_HEXES.icon,
         detail:
-          `${ringLabel(h.ring)} · Something waits here, quiet in the dark. No fight to start with.\n${note}`.trim(),
+          `${this.dangerText(h.ring)} · Something waits here, quiet in the dark. No fight to start with.\n${note}`.trim(),
         action: kind === 'fight' ? { label: 'Go and see', run: () => this.fight(h.hex) } : undefined,
       };
     }
@@ -1335,7 +1548,7 @@ export class WorldMapScene extends Phaser.Scene {
       goalIcon: GOALS.icons[seg.goal.kind],
       rewardIcon: seg.reward ? REWARDS.icons[seg.reward] : undefined,
       detail:
-        `${ringLabel(h.ring)} · ${goalLabel(seg.goal)}${seg.reward ? ` · ${rewardLabel(seg.reward)}` : ''}${isCleared(progress, key) ? ' · cleared before' : ''}\n${status}`.trim(),
+        `${this.dangerText(h.ring)} · ${goalLabel(seg.goal)}${seg.reward ? ` · ${rewardLabel(seg.reward)}` : ''}${isCleared(progress, key) ? ' · cleared before' : ''}\n${status}`.trim(),
       herbs,
       action:
         kind === 'fight' ? { label: 'Enter area', run: () => this.fight(h.hex) } : here ? goHome : undefined,
@@ -1598,7 +1811,11 @@ export class WorldMapScene extends Phaser.Scene {
   /** Walking without a fight: into the village, or back through a hex cleared on this expedition. */
   private walk(hex: Hex): void {
     if (this.world.hexes.get(hexKey(hex))?.poi === 'village') this.walkHome(hex);
-    else this.walkThrough(hex);
+    else if (isLitLand(this.save.world, hexKey(hex))) {
+      // Back into the light (prototype): the expedition ends here, its loot goes into the stash.
+      this.commit(walkInLight(this.save, hex));
+      this.centerOn(hex);
+    } else this.walkThrough(hex);
   }
 
   private walkThrough(hex: Hex): void {

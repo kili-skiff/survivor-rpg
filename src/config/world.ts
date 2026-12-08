@@ -24,6 +24,39 @@ export const PATH = {
   sidewaysStepsPerRing: 0,
 } as const;
 
+/**
+ * Pushing back the dark (docs/beta.md, B1), a prototype behind a dev switch for now (`dev/devLight.ts`):
+ * the village and every lit watchfire light the land around them; lit land has no fights, you walk through
+ * it freely and set out from its edge. Fights right past the edge are easier and grow to the hex's real
+ * ring with every step into the dark, never easier than the number of steps taken.
+ */
+export const LIGHT = {
+  /**
+   * Hexes within this distance of the village are lit. 0: only the village itself, so a new game starts
+   * with fights in ring 1 as before and lit land comes from the first watchfire.
+   */
+  villageRadius: 0,
+  /** Hexes within this distance of a lit watchfire are lit */
+  fireRadius: 1,
+  /**
+   * Gaps between two lights close: when at most this many dark hexes lie between two lights (the village or
+   * a watchfire), the hexes on the straight way from one to the other are lit, so the patches join. Lights
+   * that already touch, and a lone fire, gain nothing from it.
+   */
+  bridge: 2,
+  /**
+   * Dark pockets inside your land: a dark hex cut off from the outer dark (its dark area holds at most this
+   * many hexes, all walled in by light) stays lit for good once you have cleared it. 0 turns it off.
+   */
+  pocketMax: 12,
+  /**
+   * How many rings easier a fight plays, by the step into the dark on this expedition: the first dark hex
+   * plays `edgeDiscount[0]` rings easier, the second `[1]`, and so on; past the list the real ring. Never
+   * below ring 1.
+   */
+  edgeDiscount: [3, 2, 1] as readonly number[],
+};
+
 export const WORLD = {
   /** Share of hexes where herbs grow; the others are empty, so finding herbs stays rewarding */
   herbHexShare: 0.3,

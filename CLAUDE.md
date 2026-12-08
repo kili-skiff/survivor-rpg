@@ -29,7 +29,14 @@ its order; what it parks waits until after the beta.
   minute and the share of each weapon and modifier effect in a box on the right (tap to fold it); "reset", "leave"; "log"
   saves a measurement with its build, "copy" copies all of them as text; dummies have a normal enemy's health
   and fill up instead of dying; `dev/arenaLogic.ts`); "reveal" (fog off on screen only), "light fires" (lights every watchfire, or puts them all out) and
-  "jump here" and "sideways 0-3" (how many sideways steps per ring the path rule allows, `dev/devPath.ts`) on the map; in a fight a foldable "DEV" panel (its header shows the frame rate and enemies and names the active
+  "jump here" and "sideways 0-3" (how many sideways steps per ring the path rule allows, `dev/devPath.ts`) on the map
+  (all but "jump here" folded away behind one "DEV ▸" button in the header, so a stray tap changes nothing),
+  and below the header the lit land prototype (`dev/devLight.ts`, `logic/lightLand.ts`): "light" (cycles off, on with the village
+  lighting only itself "village r0", on with ring 1 lit too "village r1"), "fire r1-3"
+  (a lit watchfire's light radius), "edge -0 to -4" (how many rings easier the first dark hex plays; each
+  later step one ring less; never easier than the steps taken), "bridge 0-3" (gaps between two lights that close) and "pockets on/off" (dark pockets
+  in your land stay lit once cleared) and "reset to defaults" (the `LIGHT` values with the light on, and the
+  config's sideways steps), kept per device; in a fight a foldable "DEV" panel (its header shows the frame rate and enemies and names the active
   modes; tapped, it shows the details and the buttons in short groups; it hides while a menu is open) with
   "clear" (wins the fight), "god" (no damage, much stronger, whole screen lit), "elite" (spawns one) and
   "level up" (opens a level-up menu), "wild" (every weapon and item at its highest level), "🎲 build L10"
@@ -143,7 +150,19 @@ before it is built, and a playtest closes it. The milestones below them are the 
 
 - [ ] B1, pushing back the dark: lit land that grows and connects, no fights in the light, setting out from
       the edge, the Light's Blessing, the map showing your land, the path rule for the dark only, the
-      Phoenix Feather's price (map reset, save version bump)
+      Phoenix Feather's price (map reset, save version bump). First a prototype to try how it plays, behind
+      a dev switch (built): the village and lit watchfires light the land around them (`LIGHT` in
+      `config/world.ts`), lit land is walked through without a fight and tinted warm, a dark hex next to you at its
+      edge sets out (fights are only ever next to you), walking back into the light ends the expedition, going home is free in the light, and fights
+      right past the edge play easier (`edgeRing`, `playsAsRing`), growing to the real ring with every step into
+      the dark; gaps of up to `LIGHT.bridge` hexes between two lights close along the straight way
+      across (lights that already touch gain nothing); a watchfire lights one ring around it (`LIGHT.fireRadius`); the hexes you can enter show the
+      ring they play as in Roman numerals at the bottom, dark land cold and dim beside the warm lit land, and
+      the village has a warm ring on the map; from anywhere in the light you jump to any lit hex, and lit land
+      with its edge is always shown on the map (`litLandAndEdge`); a dark pocket cut off from the outer dark (at most `LIGHT.pocketMax`
+      hexes, walled in by light) stays lit for good once you have cleared it (`inDarkPocket`, `inYourLand`); the village lights only
+      itself (`LIGHT.villageRadius` 0), so a new game starts with fights in ring 1, and a fight is never easier
+      than the steps taken into the dark
 - [ ] B2, Hearts, bosses and enemies: a Heart of the Night with its grounds and a boss per near biome region,
       a new main weapon from every boss, the blacksmith freed by the first boss, elites with a mechanic,
       one or two new enemy types per beta biome

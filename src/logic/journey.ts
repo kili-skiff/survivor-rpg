@@ -13,6 +13,7 @@ import {
   type Loot,
 } from './expedition';
 import { hexKey, ORIGIN, type Hex } from './hex';
+import { lightModeOn } from './lightLand';
 import { ringOfKey, sidewaysAfter } from './pathRule';
 import type { SaveData } from './save';
 import type { RunOutcome } from './segment';
@@ -175,6 +176,14 @@ export function walkHome(save: SaveData, target: Hex): SaveData {
   return endExpeditionAtHome(save, walkTo(save.world, target));
 }
 
+/**
+ * Walking into lit land (prototype, `logic/lightLand.ts`): no fight. Coming in from the dark ends the
+ * expedition like coming home: its loot goes into the stash, and you stand where you stepped.
+ */
+export function walkInLight(save: SaveData, target: Hex): SaveData {
+  return endExpeditionAtHome(save, walkTo(save.world, target));
+}
+
 /** Walking back into a hex cleared on this expedition: no fight, the expedition goes on. */
 export function walkThrough(save: SaveData, target: Hex): SaveData {
   const moved = walkTo(save.world, target);
@@ -233,6 +242,8 @@ export function returnHome(save: SaveData): SaveData {
 export function teleport(save: SaveData, target: Hex): SaveData {
   const moved = walkTo(save.world, target);
   if (hexKey(target) === hexKey(ORIGIN)) return endExpeditionAtHome(save, moved);
+  // With lit land the expedition begins with the first fight past its edge, not at the fire.
+  if (lightModeOn()) return endExpeditionAtHome(save, moved);
   // Setting out from a waypoint starts a fresh expedition there.
   return { ...save, world: { ...moved, expedition: startExpedition(hexKey(target)) } };
 }

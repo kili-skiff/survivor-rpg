@@ -1,5 +1,6 @@
 import { hexesAround, hexKey, hexNeighbors, hexDistance, ORIGIN, parseHexKey, type Hex } from './hex';
-import { travelKind, type WorldProgress } from './worldProgress';
+import { lightModeOn, lightReach } from './lightLand';
+import { isLitLand, travelKind, type WorldProgress } from './worldProgress';
 import type { World } from './worldgen';
 
 /**
@@ -22,6 +23,13 @@ export function brightHexes(world: World, progress: WorldProgress): Set<string> 
   addWithRing(hexKey(ORIGIN));
   for (const key of progress.litWatchfires) addWithRing(key);
   for (const key of progress.expedition?.cleared ?? []) bright.add(key);
+  // Lit land (prototype): the land around the village and the lit watchfires, at full brightness. Its dark
+  // edge stays dim; only the dark hexes next to you can be entered.
+  if (lightModeOn()) {
+    for (const key of litLandAndEdge(progress)) {
+      if (isLitLand(progress, key)) bright.add(key);
+    }
+  }
   // Teleports only ever go between the village and lit watchfires.
   for (const key of [hexKey(ORIGIN), ...progress.litWatchfires]) {
     if (travelKind(world, progress, parseHexKey(key)) === 'teleport') bright.add(key);
@@ -42,4 +50,26 @@ export function distantGlow(fire: Hex, seen: (key: string) => boolean, range: nu
     return Math.max(0, 1 - (d - 1) / range);
   }
   return 0;
+}
+
+/**
+ * Lit land (prototype) and the dark hexes right at its edge. The map shows them always, also where the fog
+ * was never lifted: your own land and its border are known. Empty while the mode is off.
+ */
+export function litLandAndEdge(progress: WorldProgress): Set<string> {
+  const out = new Set<string>();
+  if (!lightModeOn()) return out;
+  const reach = lightReach();
+  const add = (h: Hex) => {
+    const key = hexKey(h);
+    if (!isLitLand(progress, key)) return;
+    out.add(key);
+    for (const n of hexNeighbors(h)) out.add(hexKey(n));
+  };
+  for (const center of [hexKey(ORIGIN), ...progress.litWatchfires]) {
+    for (const h of hexesAround(parseHexKey(center), reach)) add(h);
+  }
+  // Pockets you closed can lie a little further from every light.
+  for (const key of progress.cleared) add(parseHexKey(key));
+  return out;
 }
