@@ -7,6 +7,9 @@ Goal: web first, native apps later (Capacitor for Android/iOS, Tauri for desktop
 (village, hex world, expeditions, weapons, herbs and potions, seasons) and its open questions; its
 section "Decided, not built yet" lists where the code still differs from the target.
 The world, story and in-game terms (Embers, the Nest, watchfires) are in [docs/lore.md](docs/lore.md).
+**The current focus is the beta plan, [docs/beta.md](docs/beta.md):** the way to a public beta on itch.io
+(pushing back the dark, Hearts of the Night, equipment, sound, art) in milestones B1–B6. New work follows
+its order; what it parks waits until after the beta.
 
 ## Stack
 
@@ -133,6 +136,27 @@ scripts/village/ Builds the walkable village from LPC packs: map (Tiled JSON), g
 
 ## Roadmap
 
+### The beta (current focus)
+
+The milestones of [docs/beta.md](docs/beta.md), in this order. Each is a handful of small PRs, each planned
+before it is built, and a playtest closes it. The milestones below them are the history and the backlog.
+
+- [ ] B1, pushing back the dark: lit land that grows and connects, no fights in the light, setting out from
+      the edge, the Light's Blessing, the map showing your land, the path rule for the dark only, the
+      Phoenix Feather's price (map reset, save version bump)
+- [ ] B2, Hearts, bosses and enemies: a Heart of the Night with its grounds and a boss per near biome region,
+      a new main weapon from every boss, the blacksmith freed by the first boss, elites with a mechanic,
+      one or two new enemy types per beta biome
+- [ ] B3, sound and impact: music, sound effects, hit and kill feedback, the key moments, a title screen,
+      the swarm's finetuning
+- [ ] B4, equipment and choices: the house panel, slots, bag and stash, about 15 pieces in three rarities,
+      the Hearth as either-or pairs with unlocks, two or three new extra weapons, the blacksmith's merge of
+      two copies
+- [ ] B5, the look: the swap to the chosen art (the art direction is settled in parallel, without code)
+- [ ] B6, ready for strangers: onboarding (the elder's lines, hints on the path rule and the light),
+      balance over the golden path (experience against enemy health), phone performance, save safety,
+      release settings, the itch.io page
+
 ### Milestone 1: vertical slice
 
 A small but complete piece of the game from `docs/vision.md`. Each step is its own PR. Done items
@@ -193,10 +217,10 @@ Phase 3, reasons for every direction:
 - [x] Phoenix Feather mid-fight: a feather button in the fight HUD (top of the potion column, F key; only on an expedition with a feather); tap it and stand still 2 s in its flame (`FEATHER_FLIGHT`, `systems/FeatherFx.ts`) while the fight goes on; a hit throws it back 0.5 s (`featherAfterHit`); moving or dashing breaks it off and keeps the feather; if it burns the fight ends as `fled` (`finishFight` in `logic/journey.ts`): one feather used, everything carried kept, the hex not cleared; you wake in the Nest's fire like after a fall (arrival reason `feather`, also for the feather on the map). No save change
 - [x] Quest rewards handed in at the village: the elder gives a Phoenix Feather with the lantern (`acceptFireGifts`, gifts shown as icons in the dialogue, `rewards` in `DialoguePanel`); lighting the first watchfire makes the quest `ready` (save version 22), the elder shows a "!" and "Claim reward" pays its embers (`claimFireReward`) on a reward card that pops up and counts up (`panels/RewardCard.ts`); the result screen says to go back to the elder; a new game starts in the village, where the elder waits with a "!" and the gate stays shut until you have spoken with him (his gifts then lead straight to the map); a villager shows "!" for a quest and "?" for a reward (`newsOf`); places and villagers are used from all around them, villagers where they stand (`reachZones`, `VILLAGE.stationReach`)
 
-- [ ] Rescuing villagers (start with 2–3): the village grows, each brings something new
-- [ ] A boss per biome that drops weapon fragments; fragments unlock further main weapons (e.g. sword, spear)
+- [ ] ~~Rescuing villagers~~: dropped in the beta plan; the blacksmith comes with the first boss (B2)
+- [ ] Bosses: now the Hearts of the Night in B2, each boss bringing a new main weapon
 
-The goal at the end: the old tower (Milestone 4). Also part of the new loop, after the phases above: the
+The goal at the end was the old tower (Milestone 4); the beta plan replaced it with the Hearts of the Night. Also part of the new loop, after the phases above: the
 new death rules (keep embers and everything permanent, lose level-ups and finds), a special skill per main
 weapon, ores and the blacksmith.
 
@@ -213,7 +237,7 @@ weapon, ores and the blacksmith.
 
 - [ ] Bigger map (8–10 rings) with exciting places in every direction, not only on the way to the tower
 - [ ] More biomes, enemies and main weapons
-- [ ] Inside the tower: endgame mechanics still open (e.g. ever harder floors)
+- [ ] Inside the tower: parked in the beta plan, what the tower becomes is open
 
 ### Later
 
@@ -230,7 +254,7 @@ weapon, ores and the blacksmith.
       forge, smoke from its chimney, now and then a bat, fog along the palisade. Next: a house panel for stash and belt.
       What the game reads from the village map is listed in the header of `scripts/village/build_village.py`;
       other village art works if it keeps to that
-- [ ] Sound effects and music
-- [ ] Real art (sprite atlas) instead of placeholders
+- [ ] Sound effects and music (beta B3)
+- [ ] Real art (sprite atlas) instead of placeholders (beta B5)
 - [ ] Seasons with a shared seed (Diablo-style: map resets, village and weapons stay); a season ranking only maybe, later (needs a server)
 - [ ] PWA (installable), then Capacitor (Android/iOS) and Tauri (desktop)

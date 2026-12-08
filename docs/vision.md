@@ -19,25 +19,38 @@ Decisions from the lore and design session (October 2026) that the current code 
 The sections below already describe the target; this list is the to-do for the code.
 
 - **Death:** you always wake up in the village (the Nest). Kept: embers, permanent upgrades, weapons,
-  lanterns, rescued villagers, potions in the belt. Lost: level-ups, ores, herbs, seeds and weapon
-  fragments of the current expedition.
+  lanterns, worn equipment, potions in the belt, a boss's reward. Lost: level-ups, the bag (finds not
+  worn), ores, herbs, seeds and weapon fragments of the current expedition.
 - **One character, no class and no skill tree.** Build identity comes from the **main weapon**,
-  chosen before an expedition, each with its own special skill (see Weapons). Permanent bonuses are a
-  flat list bought with embers.
+  chosen before an expedition, each with its own special skill (see Weapons), and from equipment.
+  Permanent bonuses at the Hearth become either-or choices.
 - **Event hexes** marked with "?" (see The world).
-- **Core systems are in the village from the start** (blacksmith, herbalist, trader). Villagers you
-  rescue only bring special unlocks (see Village).
+
+**From the beta plan (December 2026, [beta.md](beta.md)):** the plan towards a public beta on itch.io
+changed the goal and the lasting progress. In short:
+
+- **Pushing back the dark** (see The world): lit land grows from the village and every watchfire and
+  connects into one patch; no fights in the light; expeditions start at the edge of the light with the
+  **Light's Blessing** (a few level-ups at once).
+- **Hearts of the Night** guarded by bosses replace the old tower as the goal: one per biome region near
+  the village, each in dark grounds you fight through; every boss brings a new main weapon and lights its
+  land for good.
+- **No rescue system for villagers:** the elder, the trader and the herbalist are there from the start;
+  the blacksmith comes with the first boss.
+- **Equipment** (armour, amulet, two rings, the lantern) in three rarities, worn pieces safe, the bag lost
+  on a fall (see Progression).
 
 ## Core loop
 
-1. **Prepare in the village:** pick your main weapon, upgrade weapons and lantern, plant and harvest
-   herbs, brew potions.
-2. **Set out on an expedition** across the hex map, from the village or a lit watchfire.
+1. **Prepare in the village:** pick your main weapon and equipment, upgrade weapons and lantern, plant
+   and harvest herbs, brew potions.
+2. **Set out on an expedition** across the hex map, from the village or a lit watchfire (with the beta
+   plan: from the edge of your light, with the Light's Blessing).
 3. **Fight through hexes:** each hex is a short survivor segment (about 3–5 minutes).
 4. **Rest at lit watchfires** between hexes, or decide whether to push further or turn back.
 5. **Return or die:** bring your finds home, or lose them and wake up in the village. Embers and
    everything permanent stay.
-6. **Grow stronger** and reach further next time.
+6. **Grow stronger** and reach further next time; every watchfire pushes your land of light out for good.
 
 ## The world
 
@@ -52,13 +65,26 @@ The sections below already describe the target; this list is the to-do for the c
   with their own enemies and herbs, as a reason to travel further.
 - **Fog of war:** unexplored hexes are hidden.
 - **Points of interest** are rare and spread out (never next to each other) and sit on some hexes: watchfires, merchants with special goods, dungeon
-  entrances, places where villagers wait to be rescued, and occasionally an outpost or a second village.
-- **Hexes reset after an expedition:** a hex cleared on an expedition is used up (it stays lit on the
+  entrances, a Heart of the Night per biome region near the village, and occasionally an outpost or a second village.
+- **Pushing back the dark** (decided, beta plan, not built): the village and every lit watchfire light the
+  land around them (a watchfire its hex and one ring) for good. Lit areas that touch or nearly touch
+  connect into one patch, so your land grows on the map. Lit hexes have no fights: you walk through them
+  freely, and the path rule applies in the dark only. Expeditions start at any lit hex at the edge of the
+  dark, and setting out grants the **Light's Blessing**: a few level-ups at once, more the further out, a
+  little less than fighting there would bring (there from the start or a Hearth upgrade, open). Fights,
+  events, elites and hex rewards are in the dark only.
+- **Hearts of the Night** (decided, beta plan, not built): every biome region near the village holds one,
+  guarded by a boss. Its grounds (about two rings) stay dark and cannot be lit while it beats, so your light
+  reaches only their edge; from there three to four dark hexes, rolled anew for every attempt, lead to a quiet
+  rest hex (heal, look over the build) and the boss. Beating it brings a new main weapon, secured at once,
+  and lights its land for good. The beta ends when the beta's Hearts are out.
+- **Hexes reset after an expedition** (dark hexes only once the light is built): a hex cleared on an expedition is used up (it stays lit on the
   map while the rest is dimmed) and can be walked through without a fight; when you return home everything fills again.
 - **Waypoints are lit watchfires.** You rest and heal there, travel between lit watchfires and the
   village, and can start expeditions from them (built: camps are gone; one watchfire on the road to
   the tower, then about one per 25 hexes, spread evenly over the land). A watchfire reveals the land around it
-  on the map, but hexes stay dark in a fight: watchfires give orientation, not protection.
+  on the map, but hexes stay dark in a fight: watchfires give orientation, not protection (changes with
+  pushing back the dark: lit land has no fights).
 - **An endless map** (built in three steps). The map is made lazily, every hex (biome, herbs, point of
   interest) is computed on demand from the seed and its coordinates (hash noise, not a sequential RNG): biome
   regions around jittered grid sites that grow with the distance, watchfires one per 5×5 block, dungeons and
@@ -77,13 +103,13 @@ The sections below already describe the target; this list is the to-do for the c
   - not every hex is a fight (travel hexes, events, special places),
   - a watchfire every two to three rings, so short phone sessions can reach the front quickly,
   - biomes as regions in every direction, so every direction pays off,
-  - fixed anchors (village, villager places, bosses, the tower) with the rest generated around them.
+  - fixed anchors (village, Hearts of the Night, bosses) with the rest generated around them.
 
 **Hex rewards** (built, `config/rewards.ts`, `logic/rewards.ts`): like the doors in Hades, every hex with
 a fight shows what clearing it brings, next to its goal (on the hexes next to you), rolled anew for every
 expedition: _embers_ (more ember drops, a bonus at the end), a _treasure chest_ at the end, a _rare card_
 (a choice of magic or legendary cards, from ring 2), _full health_, or a _herb harvest_ (twice the blooms,
-where herbs grow). You pick your way by what you need. Later: embers, unlocks, villagers, ores, and
+where herbs grow). You pick your way by what you need. Later: embers, unlocks, equipment, ores, and
 richer rewards further out.
 
 **Event hexes ("?"):** some hexes show a question mark. What happens there is only revealed when you
@@ -128,10 +154,10 @@ echo stones (lore).
   The newest steps are the strongest, a way walked again is shifted sideways, and the trail is gone once
   the expedition ends.
 - **Three layers of progress:**
-  - _Permanent (village):_ embers, main weapons and their upgrades, lanterns, ember upgrades, garden,
-    brewed potions, rescued villagers, deeds.
-  - _Per expedition:_ level, weapons and upgrades from level-ups, collected herbs, ores, seeds and
-    weapon fragments.
+  - _Permanent (village):_ embers, main weapons and their upgrades, lanterns, equipment, ember upgrades,
+    garden, brewed potions, deeds, your lit land.
+  - _Per expedition:_ level, weapons and upgrades from level-ups, the bag of finds, collected herbs, ores,
+    seeds and weapon fragments.
   - _Per segment:_ enemies, timer, segment goal.
 - Your in-run build keeps growing across segments, like one long Vampire Survivors run with breaks.
 - **The dark closes behind you** (built, `logic/pathRule.ts`, `PATH` in `config/world.ts`): from where you stand you can only step to a hex one
@@ -165,7 +191,8 @@ echo stones (lore).
 - Automatic weapons as in Vampire Survivors, plus **a few active skills** (currently Shadow Dash
   and Frost Nova).
 - Level-ups during a run offer a choice of weapons, items and skill upgrades.
-- Bosses guard dungeons and important places.
+- Bosses guard the Hearts of the Night, later also dungeons and important places. Their attacks are
+  clearly announced (warning circles, a pause before a strike), so they can be learned.
 
 ## Weapons
 
@@ -174,8 +201,8 @@ One character for everyone; weapons are the build, in the spirit of Hades (decid
 - **Main weapon:** chosen in the village (the armory) before an expedition. It decides the play style,
   replaces classes and is the heart of the build. First two: **Arcane Bolt** (ranged, aims itself) and
   the **boomerang** (flies a wide loop out and back and hits both ways, also behind you; built). Later e.g. sword (swings
-  in an arc in front of you) and spear (pierces a line). Free to choose for now; further main weapons
-  are unlocked with weapon fragments that bosses drop.
+  in an arc in front of you) and spear (pierces a line). Free to choose for now; every boss of a Heart
+  of the Night brings a further main weapon, forged by the blacksmith.
 - **Modifiers** for the main weapon (built: three to choose from at level 5, 10, 15 …), like the Daedalus hammer in Hades: cards
   that change how the weapon behaves, not just its numbers. Bolt: split, ricochet, homing, heavy bolt or
   volley. Boomerang: two at once, spinning at the turn or pulling enemies in, a longer loop. Most of them
@@ -188,8 +215,9 @@ One character for everyone; weapons are the build, in the spirit of Hades (decid
   staff). The dash stays universal.
 - **During a run:** level-up cards offer modifiers and levels for the main weapon, extra weapons and items.
 - **Permanent:** ores upgrade your main weapons at the blacksmith.
-- **New weapons:** weapon fragments dropped by elites, bosses and special places. Brought home, the
-  blacksmith forges them into new weapons or variants (like weapon aspects in Hades).
+- **New weapons:** every boss brings one for sure (beta plan). Whether weapon fragments stay as a find of
+  their own (for example for upgrades or variants at the blacksmith) is open; weapon aspects like in Hades
+  are parked.
 - **Lanterns carry no skills.** A lantern only gives light and sight; a better lantern must always be
   the better choice.
 - **Tools against a crowd that piles up** (built, `logic/hitEffects.ts`, as level steps of the weapons):
@@ -356,6 +384,10 @@ rule set in `config/` plus its check in `logic/`; the fight only reports progres
 
 ## Endgame: the old tower
 
+**No longer the goal (beta plan):** the Hearts of the Night took its place. The tower is still in the code
+(`WORLD.towerRing`, the first quest, a deed, the deep dark starts after it); what becomes of it is parked.
+As built:
+
 - After your first return home, the village elder asks you to find an **old tower** at the edge of
   the map. Accepting reveals and marks it. A watchfire two steps out on the road to it is the first stop;
   the watchfires further out you find yourself.
@@ -384,18 +416,15 @@ rule set in `config/` plus its check in `logic/`; the fight only reports progres
   of ember upgrades (see Weapons and Progression).
 - **The Nest:** the undying fire in the middle of the village, where you wake up after a death. The
   village is a safe place: nothing bad happens while you are away.
-- **Core systems from the start** (decided): the village has everything the core loop needs from
-  the first day:
-  - blacksmith: weapon upgrades, new weapons from fragments, lanterns
-  - herbalist (today the cauldron): potions and the herb garden
-  - trader (today the merchant): Phoenix Feathers, recipes and other consumables
-- **Villagers you rescue** (decided): a few people wait at fixed places on the map. Rescuing one
-  brings them to the village with a **special unlock** on top of the core systems, for example:
-  - a master smith in the abandoned mine: weapon variants or rare forging
-  - a herb witch in the mire: rare potion recipes and seeds
-  - a far trader from the trading post: rarer goods
-  - maybe a cartographer: more map information, e.g. what an event hex holds
-- Rescued villagers stay across seasons. New ones can come with a season.
+- **Villagers** (decided in the beta plan; replaces rescuing villagers as a system):
+  - from the start: the elder (quests, the lantern), the trader (Phoenix Feathers, recipes, buys
+    herbs and spare equipment) and the herbalist (today the cauldron: potions, later the herb garden)
+  - the blacksmith comes with the first boss: held captive at the first Heart of the Night, the
+    blacksmith forges a new main weapon as thanks and from then on forges weapons from what the bosses
+    leave, and merges two copies of a piece of equipment into a stronger one. (Today the blacksmith
+    already stands in the walkable village without a job.)
+  - further villagers only as story moments where a boss or place calls for one, not as a system.
+  - parked: the herbalist gathers herbs in your lit land over time, to collect in the village.
 - Farming must feel like a reward, never like a chore you have to do before playing.
 - **Today** the village is a small place to walk around in (a first sketch of the art): the Nest with the
   Hearth, the cauldron, the trader, the armory, the deeds board and the elder's house; a menu of places walks
@@ -417,11 +446,11 @@ Three layers:
 
 1. **One run:** the build and choices along the way (hex rewards, cards, modifiers).
 2. **The next runs: "what new thing do I get?"** Main weapons with modifiers, embers with permanent
-   upgrades and unlocks, rescued villagers who make the village grow.
-3. **The big goal:** bosses per biome, the old tower; later challenge levels after it.
+   upgrades and unlocks, equipment, your land growing on the map.
+3. **The big goal:** the Hearts of the Night with their bosses; later challenge levels and the deep dark.
 
-Picked for now (see the roadmap in `CLAUDE.md`): main weapons with modifiers, embers with an ember shop,
-rescuing villagers, bosses that drop weapon fragments, the tower as the goal.
+Picked for the beta (see [beta.md](beta.md) and the roadmap in `CLAUDE.md`): pushing back the dark, Hearts
+of the Night with bosses that bring main weapons, equipment, the Hearth as either-or choices.
 
 **Parked ideas** (no plan yet, picked up when the above is played):
 
@@ -433,14 +462,14 @@ rescuing villagers, bosses that drop weapon fragments, the tower as the goal.
 - _Bestiary, herbarium and card codex,_ each entry with a bit of lore and a small bonus.
 - _Bounties_ on special elites.
 - _Challenge levels_ after the tower, like Heat in Hades or Ascension in Slay the Spire.
-- _The dark creeps back:_ far watchfires flicker and must be lit again now and then, or an area grows
-  dark and pays more.
+- _The night strikes back:_ now and then the dark attacks a lit watchfire, an optional defence fight with
+  a reward; ignoring it costs only that fire. Parked in the beta plan, not part of the core loop.
 - _An endless map_ for "how far can I get", e.g. "the deep dark" beyond the tower, with records.
 - _More extra weapons:_ mortar, fire trail, will-o'-wisps, a ward circle.
 
 ## Progression: guiding goal and ideas
 
-**Guiding goal:** exploring must pay off in every direction, not only on the way to the tower.
+**Guiding goal:** exploring must pay off in every direction, not only in one.
 Every part of the map should hold a reason to go there.
 
 The ideas below are **not decided**; they are collected here so nothing gets lost, and are picked
@@ -449,8 +478,8 @@ up one by one.
 - **Watchfires** (built): one on the road to the tower and two in each direction. Their glow shows
   through the fog; lighting one (the "find the light" fight) reveals the land around it, heals you and
   makes it a waypoint (rest, fast travel, going home for free). Camps are gone.
-- **Places with a story in each direction**, each unlocking something in the village (the village
-  grows by exploring; the villagers to rescue live here, see Village):
+- **Places with a story in each direction**, each unlocking something in the village (ideas from before
+  the beta plan; the Hearts of the Night now carry this role first):
   - an abandoned mine in the hills: a lost master smith, ores, weapon variants
   - a herb witch's hut in the mire: rare potion recipes
   - a crypt of fallen guardians in the graveyard: a boss and the first equipment
@@ -472,10 +501,15 @@ up one by one.
 - **Mining and blacksmith:** ore veins in some hexes by biome, gathered like herbs. Decided: ores
   upgrade main weapons and buy the better lanterns at the blacksmith. Herbs and ores could share one
   "resource" system and fit professions later.
-- **Equipment with random stats** (Diablo-like, not decided; weapons now come from fragments, see
-  Weapons, so this would cover other slots such as armour, ring and amulet at most): slots such as lantern, armour, ring and amulet,
-  equipped in the village, permanent. Rare drops from elites, chests and dungeons count as loot until
-  you are home. An inventory shows what you found, also during a fight and on the map.
+- **Equipment** (decided in the beta plan, not built; called equipment or gear, never "items", which are
+  level-up cards): slots for armour, amulet, two rings and the lantern (for now still brighter tier by
+  tier). Three rarities in the card colours: common pieces with plain stats that roll a little, magic ones
+  with a small effect, legendary ones with one strong effect that changes how you play (more a trade-off
+  than raw power). Two copies merge into a stronger one at the blacksmith. Found in the dark only (elites,
+  chests, the hut, events; bosses a sure legendary). Finds go into a bag (about 8 places) that is lost on a
+  fall; a find for an empty slot can be worn at once and is safe; swapping moves the old piece into the bag.
+  Swapping between fights only. Stash and equipping in the village; spare pieces sold to the trader. The
+  first piece drops after the first watchfire. About 15 pieces for the beta.
 - **Deeds** (built): milestones of exploring, each earned once: reaching rings 2, 4, 6 and 8, the
   one, two, five and all watchfires, and the old tower. Each pays embers into the stash, and six
   of them unlock an upgrade at the Hearth, so exploring opens up the shop (they no longer give stats).
@@ -483,14 +517,16 @@ up one by one.
   The village shows which are earned and which are still open. They give the watchfires a real
   purpose and make even a failed expedition count. Open: whether a new season lets you earn them
   again; more deeds later (e.g. first elite, a dungeon cleared), maybe a recipe as a reward.
+- **The Hearth as either-or** (decided in the beta plan, not built): the upgrades become pairs, one side
+  of each chosen, switchable in the village, e.g. more health or faster regeneration.
 - **Ember upgrades at the Hearth** (built, grew out of the trainer idea): a flat list of permanent
   bonuses bought with embers, like the power-ups in Vampire Survivors: health, damage, pickup radius,
   experience, speed, recovery, more embers, armor, cooldowns and a fourth belt slot. Each has a few
   ranks; rank n costs n times the first. Some are locked until a deed opens them. No refunds, so the
   choices count. Prices to be tuned by playing.
-- **Layers of progression:** character (deeds, ember upgrades), weapons (main weapons, upgrades,
-  variants), lantern, village (rescued villagers, garden), knowledge (recipes), world (how far you get,
-  up to the tower).
+- **Layers of progression:** character (deeds, ember upgrades, equipment), weapons (main weapons,
+  upgrades, variants), lantern, village (the blacksmith, garden), knowledge (recipes), world (your lit land,
+  the Hearts put out, how far you get).
 
 ## Seasons
 
@@ -500,8 +536,9 @@ up one by one.
   taking away what players care about; in a single-player phone game a full wipe mostly drives
   players away.
   - _New:_ a map from a new seed and new content (e.g. a biome, a weapon or a villager).
-  - _Reset:_ the map and lit watchfires, maybe embers (open).
-  - _Kept:_ the village, rescued villagers, weapons and their upgrades, lanterns, recipes.
+  - _Reset:_ the map, lit watchfires and your lit land (so the near rings are played again with fights),
+    maybe embers (open).
+  - _Kept:_ the village, its villagers, weapons and their upgrades, lanterns, equipment, recipes.
   - _Season goals_ with rewards that stay (e.g. a weapon variant or a lantern look).
 - In the fiction each season is a new **Long Night** (see lore.md).
 - Seasons are a live-service promise (new content every few months). The game must be complete
@@ -549,21 +586,14 @@ up one by one.
 
 What a complete game could look like:
 
-| Area        | Scope                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------- |
-| World       | Hex map with 8–10 rings, three to four biomes (forest, mire, mountains, wasteland), the Old Tower at the edge |
-| Village     | The Nest, blacksmith, herbalist and trader from the start, plus a few rescued villagers with special unlocks  |
-| Weapons     | Six to eight main weapons, each with its own special skill and two to three variants                          |
-| Progression | Lantern tiers, weapon upgrades, ember upgrades as a list, herb garden                                         |
-| In a run    | Level-up cards, potions in the belt, elites, one boss per biome, event hexes                                  |
-| Endgame     | The Old Tower with endless floors                                                                             |
-| Later       | Seasons, maybe a season ranking                                                                               |
+| Area        | Scope                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| World       | Endless hex map, your land of light growing over it, a Heart of the Night per biome region near the village |
+| Village     | The Nest, the elder, herbalist and trader from the start, the blacksmith from the first boss                |
+| Weapons     | Six to eight main weapons, each with its own special skill and two to three variants                        |
+| Progression | Lantern tiers, weapon upgrades, equipment, ember upgrades as either-or choices, herb garden                 |
+| In a run    | Level-up cards, potions in the belt, elites, one boss per biome, event hexes                                |
+| Endgame     | The deep dark for records; what becomes of the Old Tower is open                                            |
+| Later       | Seasons, maybe a season ranking                                                                             |
 
-Suggested order for the new direction:
-
-1. The loop: one main weapon, lantern, ember upgrades as a list, waking up in the Nest.
-2. Ores and the blacksmith, a second main weapon.
-3. Herbs, potions and the belt (mostly built).
-4. Rescuing villagers as special unlocks, weapon fragments and seeds.
-5. The large map with biomes, bosses, event hexes and the Old Tower.
-6. Seasons last.
+The order towards the public beta is in [beta.md](beta.md) (milestones B1–B6). Seasons come after it.
