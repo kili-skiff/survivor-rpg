@@ -1153,13 +1153,18 @@ export class WorldMapScene extends Phaser.Scene {
       color: css(COLORS.accent),
     });
     if (isDevMode()) {
-      // DEV: reveal and light all watchfires, side by side in the header.
-      const reveal = this.devRevealButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 14 * u);
-      this.devFiresButton(reveal.x - reveal.width - 8 * u, this.sa.top + 14 * u);
-      // Below the other two, level with the status line: the row above would cover the title.
-      this.devPathButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 44 * u);
-      // On the left below the header: the header's rows are full on a phone.
-      this.devLightButtons(left, this.headerH + 10 * u);
+      // DEV: the dev buttons fold away behind one, so a stray tap while playing changes nothing.
+      const open = this.registry.get('devMapOpen') === true;
+      const fold = this.devFoldButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 14 * u, open);
+      if (open) {
+        // Reveal and light all watchfires, side by side in the header, left of the fold button.
+        const reveal = this.devRevealButton(fold.x - fold.width - 8 * u, this.sa.top + 14 * u);
+        this.devFiresButton(reveal.x - reveal.width - 8 * u, this.sa.top + 14 * u);
+        // Below the others, level with the status line: the row above would cover the title.
+        this.devPathButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 44 * u);
+        // On the left below the header: the header's rows are full on a phone.
+        this.devLightButtons(left, this.headerH + 10 * u);
+      }
     }
     this.menuButton(W - this.sa.right - 16 * u - 20 * u, this.sa.top + 14 * u + 20 * u);
     if (questGoals(this.save.quests, this.world, this.save.world).length > 0) {
@@ -1318,6 +1323,16 @@ export class WorldMapScene extends Phaser.Scene {
       });
       x += t.width + 8 * u;
     }
+  }
+
+  // DEV: opens and folds away the map's dev buttons; folded by default.
+  private devFoldButton(x: number, y: number, open: boolean): Phaser.GameObjects.Text {
+    const t = this.text(x, y, open ? 'DEV  ▾' : 'DEV  ▸', 12, devButtonStyle(this.u, open)).setOrigin(1, 0);
+    t.setInteractive({ useHandCursor: true }).on('pointerup', () => {
+      this.registry.set('devMapOpen', !open);
+      this.buildHud();
+    });
+    return t;
   }
 
   /** Dev mode only: shows the whole map without saving anything as discovered. */

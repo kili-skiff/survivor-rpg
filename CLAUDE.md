@@ -29,7 +29,8 @@ its order; what it parks waits until after the beta.
   minute and the share of each weapon and modifier effect in a box on the right (tap to fold it); "reset", "leave"; "log"
   saves a measurement with its build, "copy" copies all of them as text; dummies have a normal enemy's health
   and fill up instead of dying; `dev/arenaLogic.ts`); "reveal" (fog off on screen only), "light fires" (lights every watchfire, or puts them all out) and
-  "jump here" and "sideways 0-3" (how many sideways steps per ring the path rule allows, `dev/devPath.ts`) on the map,
+  "jump here" and "sideways 0-3" (how many sideways steps per ring the path rule allows, `dev/devPath.ts`) on the map
+  (all but "jump here" folded away behind one "DEV ▸" button in the header, so a stray tap changes nothing),
   and below the header the lit land prototype (`dev/devLight.ts`, `logic/lightLand.ts`): "light" (cycles off, on with the village
   lighting only itself "village r0", on with ring 1 lit too "village r1"), "fire r1-3"
   (a lit watchfire's light radius), "edge -0 to -4" (how many rings easier the first dark hex plays; each
