@@ -1,5 +1,5 @@
 import { loadLightDev } from '../dev/devLight'; // DEV:
-import { edgeRing, lightModeOn } from '../logic/lightLand';
+import { playsAsRing } from '../logic/lightLand';
 import * as Phaser from 'phaser';
 import { BALANCE, BOONS, CHEST, ELITE, FEATHER_FLIGHT, LIGHT } from '../config/balance';
 import { DEATH } from '../config/death';
@@ -396,9 +396,7 @@ export class GameScene extends Phaser.Scene {
     this.ring = hexInfo?.ring ?? 1;
     // Lit land (prototype): right past the edge of the light a fight plays easier, growing to the real ring
     // with every step into the dark on this expedition.
-    if (hexInfo && lightModeOn()) {
-      this.ring = edgeRing(hexInfo.ring, (saved.world.expedition?.cleared.length ?? 0) + 1);
-    }
+    if (hexInfo) this.ring = playsAsRing(hexInfo.ring, saved.world.expedition?.cleared.length ?? 0);
     // DEV: the test arena: no goal that ends it, its own ring, every bit of damage measured.
     this.devArena = this.devArenaOn ? newArenaState() : null;
     if (this.devArena) {

@@ -1,5 +1,5 @@
 import { hexesAround, hexKey, hexNeighbors, hexDistance, ORIGIN, parseHexKey, type Hex } from './hex';
-import { lightModeOn, lightSettings } from './lightLand';
+import { lightModeOn, lightReach } from './lightLand';
 import { isLitLand, travelKind, type WorldProgress } from './worldProgress';
 import type { World } from './worldgen';
 
@@ -25,7 +25,7 @@ export function brightHexes(world: World, progress: WorldProgress): Set<string> 
   for (const key of progress.expedition?.cleared ?? []) bright.add(key);
   // Lit land (prototype): the land around the village and the lit watchfires, at full brightness.
   if (lightModeOn()) {
-    const reach = Math.max(lightSettings().villageRadius, lightSettings().fireRadius);
+    const reach = lightReach();
     for (const center of [hexKey(ORIGIN), ...progress.litWatchfires]) {
       for (const h of hexesAround(parseHexKey(center), reach)) {
         if (isLitLand(progress, hexKey(h))) bright.add(hexKey(h));

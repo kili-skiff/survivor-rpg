@@ -17,6 +17,7 @@ import {
   hexDistance,
   hexesInRectFlat,
   hexKey,
+  hexNeighbors,
   hexToPixelFlat,
   ORIGIN,
   parseHexKey,
@@ -29,7 +30,7 @@ import { hash32 } from '../logic/rng';
 import { loadSave, safeStorage, writeSave, type SaveData } from '../logic/save';
 import { lootCount, lootGained } from '../logic/expedition';
 import { goHome, homeWay, teleport, walkHome, walkInLight, walkThrough } from '../logic/journey';
-import { lightModeOn, lightSettings } from '../logic/lightLand';
+import { lightModeOn, lightSettings, playsAsRing } from '../logic/lightLand';
 import { describeEarned, earnDeeds } from '../logic/deeds';
 import { hearthBonus } from '../logic/hearth';
 import { computePlayerStats, createStartLoadout } from '../logic/stats';
@@ -62,7 +63,14 @@ import { rewardLabel } from '../logic/rewards';
 import { allHexes, seasonWorld, segmentForHex, type World, type WorldHex } from '../logic/worldgen';
 import { DEV_FIRES_RADIUS, jumpTo, toggleAllWatchfires } from '../dev/devLogic'; // DEV:
 import { cyclePathDev, loadPathDev } from '../dev/devPath'; // DEV:
-import { cycleEdgeDev, cycleFireRadiusDev, edgeStart, loadLightDev, toggleLightDev } from '../dev/devLight'; // DEV:
+import {
+  cycleBridgeDev,
+  cycleEdgeDev,
+  cycleFireRadiusDev,
+  edgeStart,
+  loadLightDev,
+  toggleLightDev,
+} from '../dev/devLight'; // DEV:
 import { sidewaysLimit } from '../logic/pathRule';
 import { devButtonStyle, isDevMode } from '../dev/devMode'; // DEV:
 import { safeArea, viewportSize, type SafeArea } from '../ui/display';
@@ -164,6 +172,8 @@ export class WorldMapScene extends Phaser.Scene {
    * without an edge; they are made and dropped as the camera moves.
    */
   private views = new Map<string, HexView>();
+  /** Lit land (prototype): how hard the hexes you can enter are, as the ring they play as; one per neighbour */
+  private dangerLabels: Phaser.GameObjects.Text[] = [];
   /** Which hexes hold an event, by hex key, for the expedition they were worked out for */
   private eventHexes = new Map<string, boolean>();
   private eventsFor = -1;
@@ -256,6 +266,22 @@ export class WorldMapScene extends Phaser.Scene {
     this.footprintsFor = null;
     this.footsteps = [];
     this.outlines = this.add.graphics().setDepth(0.5);
+    this.dangerLabels = [];
+    for (let i = 0; i < 6; i++) {
+      const t = this.add
+        .text(0, 0, '', {
+          fontFamily: FONT,
+          fontStyle: 'bold',
+          color: '#fde68a',
+          stroke: '#000000',
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5)
+        // Above the fog, so the number reads even where the night drifts over the hex.
+        .setDepth(2.9)
+        .setVisible(false);
+      this.dangerLabels.push(t);
+    }
     this.fires = this.add.graphics().setDepth(0.6);
     this.hudCam = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.questArrows = this.add.graphics().setDepth(9).setScrollFactor(0);
@@ -282,6 +308,7 @@ export class WorldMapScene extends Phaser.Scene {
       this.fires,
       this.marker,
       this.lanternChain,
+      ...this.dangerLabels,
       ...(this.mapLantern ? [this.mapLantern] : []),
       // The hexes' tiles and symbols are hidden from it as they are made (see makeView).
       ...this.fog.objects(),
@@ -643,6 +670,14 @@ export class WorldMapScene extends Phaser.Scene {
       o.strokePath();
     }
 
+    // Lit land (prototype): the village gets a warm ring, so home is easy to find on the map.
+    if (lightModeOn()) {
+      const p = hexToPixelFlat(ORIGIN, this.hexSize);
+      o.lineStyle(4 * u, COLORS.accent, 0.55 + 0.45 * pulse);
+      this.hexPath(o, p.x, p.y, this.hexSize - 4 * u);
+      o.strokePath();
+    }
+
     // Quest goals: a ring and a bobbing pin above the hex, visible through the fog.
     const bob = Math.sin(this.time0 * 3) * 3 * u;
     for (const key of questMarked(this.save.quests, this.world, progress)) {
@@ -686,6 +721,7 @@ export class WorldMapScene extends Phaser.Scene {
         if (goal.kind === 'event') icon.setVisible(false);
       }
     }
+    this.drawDanger(progress);
     // Rewards show where goals show: next to the player.
     for (const { hex, reward: icon } of this.views.values()) {
       if (!icon) continue;
@@ -713,6 +749,35 @@ export class WorldMapScene extends Phaser.Scene {
       text.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
       text.setColor(isLit(progress, hex.key) ? css(COLORS.accent) : '#ffffff');
     }
+  }
+
+  /**
+   * Lit land (prototype): on every hex next to you that you can enter, the ring its fight plays as (easier
+   * right past the edge of the light), so the danger shows without counting rings from the village.
+   */
+  private drawDanger(progress: WorldProgress): void {
+    const labels = this.dangerLabels;
+    let used = 0;
+    if (lightModeOn()) {
+      const cleared = progress.expedition?.cleared.length ?? 0;
+      for (const n of hexNeighbors(parseHexKey(progress.position))) {
+        const h = this.world.hexes.get(hexKey(n));
+        if (!h || !this.isVisible(h.key) || !this.canEnter(n) || used >= labels.length) continue;
+        const p = hexToPixelFlat(n, this.hexSize);
+        labels[used++]
+          .setText(String(playsAsRing(h.ring, cleared)))
+          .setFontSize(Math.round(17 * this.u))
+          .setPosition(p.x - this.hexSize * 0.42, p.y + this.hexSize * 0.4)
+          .setVisible(true);
+      }
+    }
+    for (let i = used; i < labels.length; i++) labels[i].setVisible(false);
+  }
+
+  /** The ring of a hex for the info panel, and with lit land how hard its fight plays from here. */
+  private dangerText(ring: number): string {
+    const plays = playsAsRing(ring, this.save.world.expedition?.cleared.length ?? 0);
+    return plays === ring ? ringLabel(ring) : `${ringLabel(ring)}, plays as ring ${plays}`;
   }
 
   /** True when a fight can be entered in this hex from where you stand; goals and rewards show only there. */
@@ -1170,11 +1235,24 @@ export class WorldMapScene extends Phaser.Scene {
       buttons.push(
         { label: `fire r${lightSettings().fireRadius}`, active: true, run: cycleFireRadiusDev },
         { label: `edge -${edgeStart()}`, active: edgeStart() > 0, run: cycleEdgeDev },
+        {
+          label: `bridge ${lightSettings().bridge}`,
+          active: lightSettings().bridge > 0,
+          run: cycleBridgeDev,
+        },
       );
     }
+    // Wraps to a second row before it reaches the quest button on the right.
+    const maxRight = this.scale.width - this.sa.right - 150 * u;
     let x = left;
+    let row = y;
     for (const b of buttons) {
-      const t = this.text(x, y, b.label, 12, devButtonStyle(u, b.active));
+      const t = this.text(x, row, b.label, 12, devButtonStyle(u, b.active));
+      if (x > left && x + t.width > maxRight) {
+        x = left;
+        row += t.height + 6 * u;
+        t.setPosition(x, row);
+      }
       t.setInteractive({ useHandCursor: true }).on('pointerup', () => {
         b.run();
         refresh();
@@ -1387,7 +1465,7 @@ export class WorldMapScene extends Phaser.Scene {
         title: `${BIOMES[h.biome].name} · ?`,
         goalIcon: EVENT_HEXES.icon,
         detail:
-          `${ringLabel(h.ring)} · Something waits here, quiet in the dark. No fight to start with.\n${note}`.trim(),
+          `${this.dangerText(h.ring)} · Something waits here, quiet in the dark. No fight to start with.\n${note}`.trim(),
         action: kind === 'fight' ? { label: 'Go and see', run: () => this.fight(h.hex) } : undefined,
       };
     }
@@ -1405,7 +1483,7 @@ export class WorldMapScene extends Phaser.Scene {
       goalIcon: GOALS.icons[seg.goal.kind],
       rewardIcon: seg.reward ? REWARDS.icons[seg.reward] : undefined,
       detail:
-        `${ringLabel(h.ring)} · ${goalLabel(seg.goal)}${seg.reward ? ` · ${rewardLabel(seg.reward)}` : ''}${isCleared(progress, key) ? ' · cleared before' : ''}\n${status}`.trim(),
+        `${this.dangerText(h.ring)} · ${goalLabel(seg.goal)}${seg.reward ? ` · ${rewardLabel(seg.reward)}` : ''}${isCleared(progress, key) ? ' · cleared before' : ''}\n${status}`.trim(),
       herbs,
       action:
         kind === 'fight' ? { label: 'Enter area', run: () => this.fight(h.hex) } : here ? goHome : undefined,

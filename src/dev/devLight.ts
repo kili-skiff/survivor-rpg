@@ -11,11 +11,14 @@ const KEY = 'nightwatch-dev-light';
 export const FIRE_RADII = [1, 2, 3] as const;
 /** How many rings easier the first dark hex plays; each later step one ring less. 0 = no easing. */
 export const EDGE_EASINGS = [0, 1, 2, 3, 4] as const;
+/** Gaps between two lights that close, in hexes. */
+export const BRIDGES = [0, 1, 2, 3] as const;
 
 interface Stored {
   on: boolean;
   fireRadius: number;
   edge: number;
+  bridge: number;
 }
 
 /** The easing list for a start value: 3 gives [3, 2, 1]. */
@@ -32,11 +35,16 @@ export function edgeStart(): number {
 
 function apply(stored: Stored): void {
   setLightMode(stored.on);
-  tuneLight({ fireRadius: stored.fireRadius, edgeDiscount: easingFor(stored.edge) });
+  tuneLight({ fireRadius: stored.fireRadius, bridge: stored.bridge, edgeDiscount: easingFor(stored.edge) });
 }
 
 function current(): Stored {
-  return { on: lightModeOn(), fireRadius: lightSettings().fireRadius, edge: edgeStart() };
+  return {
+    on: lightModeOn(),
+    fireRadius: lightSettings().fireRadius,
+    edge: edgeStart(),
+    bridge: lightSettings().bridge,
+  };
 }
 
 function store(stored: Stored): void {
@@ -59,6 +67,7 @@ export function loadLightDev(): void {
       on: d.on === true,
       fireRadius: typeof d.fireRadius === 'number' ? d.fireRadius : LIGHT.fireRadius,
       edge: typeof d.edge === 'number' ? d.edge : (LIGHT.edgeDiscount[0] ?? 0),
+      bridge: typeof d.bridge === 'number' ? d.bridge : LIGHT.bridge,
     });
   } catch {
     // No storage or a broken value: the config stays.
@@ -79,4 +88,10 @@ export function cycleEdgeDev(): void {
   const now = current();
   const at = EDGE_EASINGS.indexOf(now.edge as (typeof EDGE_EASINGS)[number]);
   store({ ...now, edge: EDGE_EASINGS[(at + 1) % EDGE_EASINGS.length] });
+}
+
+export function cycleBridgeDev(): void {
+  const now = current();
+  const at = BRIDGES.indexOf(now.bridge as (typeof BRIDGES)[number]);
+  store({ ...now, bridge: BRIDGES[(at + 1) % BRIDGES.length] });
 }

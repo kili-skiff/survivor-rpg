@@ -36,6 +36,12 @@ export const LIGHT = {
   /** Hexes within this distance of a lit watchfire are lit */
   fireRadius: 2,
   /**
+   * Gaps between two lights close: a hex is lit too when it lies at most this far outside the light of two
+   * different sources (the village or a watchfire), so patches up to this many hexes apart join. A lone fire
+   * does not grow from it.
+   */
+  bridge: 2,
+  /**
    * How many rings easier a fight plays, by the step into the dark on this expedition: the first dark hex
    * plays `edgeDiscount[0]` rings easier, the second `[1]`, and so on; past the list the real ring. Never
    * below ring 1.

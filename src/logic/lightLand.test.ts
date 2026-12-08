@@ -28,6 +28,29 @@ describe('inLitLand', () => {
   });
 });
 
+describe('bridges between lights', () => {
+  it('closes a gap of two hexes between two fires', () => {
+    setLightMode(true);
+    tuneLight({ villageRadius: 0, fireRadius: 2, bridge: 2 });
+    // Fires 7 apart, each lit 2 around: 13,0 and 14,0 are the gap of two.
+    const fires = ['10,0', '17,0'];
+    expect(inLitLand(fires, '13,0')).toBe(true);
+    expect(inLitLand(fires, '14,0')).toBe(true);
+  });
+
+  it('does not grow a lone fire', () => {
+    setLightMode(true);
+    tuneLight({ villageRadius: 0, fireRadius: 2, bridge: 2 });
+    expect(inLitLand(['10,0'], '13,0')).toBe(false);
+  });
+
+  it('leaves gaps open without a bridge', () => {
+    setLightMode(true);
+    tuneLight({ villageRadius: 0, fireRadius: 2, bridge: 0 });
+    expect(inLitLand(['10,0', '17,0'], '13,0')).toBe(false);
+  });
+});
+
 describe('edgeRing', () => {
   it('is easier right past the edge and the real ring further in', () => {
     const discount = [3, 2, 1];

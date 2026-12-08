@@ -8,6 +8,7 @@ import { hexDistance, ORIGIN, parseHexKey } from './hex';
 export interface LightSettings {
   villageRadius: number;
   fireRadius: number;
+  bridge: number;
   edgeDiscount: readonly number[];
 }
 
@@ -33,14 +34,33 @@ export function lightSettings(): LightSettings {
 }
 
 /**
- * Whether a hex is lit land: within `villageRadius` of the village or `fireRadius` of a lit watchfire. Always
- * false while the mode is off.
+ * Whether a hex is lit land: within `villageRadius` of the village or `fireRadius` of a lit watchfire, or in a
+ * gap between two of these lights (at most `bridge` hexes outside the light of each). Always false while the
+ * mode is off.
  */
 export function inLitLand(litWatchfires: readonly string[], key: string): boolean {
   if (!on) return false;
   const hex = parseHexKey(key);
-  if (hexDistance(hex, ORIGIN) <= settings.villageRadius) return true;
-  return litWatchfires.some((fire) => hexDistance(hex, parseHexKey(fire)) <= settings.fireRadius);
+  // How far outside each light the hex lies (0 or less: inside it).
+  const outside = [
+    hexDistance(hex, ORIGIN) - settings.villageRadius,
+    ...litWatchfires.map((fire) => hexDistance(hex, parseHexKey(fire)) - settings.fireRadius),
+  ];
+  if (outside.some((d) => d <= 0)) return true;
+  return outside.filter((d) => d <= settings.bridge).length >= 2;
+}
+
+/** How far around a light its land can reach, gaps included: for looking up the lit hexes near it. */
+export function lightReach(): number {
+  return Math.max(settings.villageRadius, settings.fireRadius) + settings.bridge;
+}
+
+/**
+ * The ring a fight in a hex of ring `ring` plays as, with `clearedSoFar` hexes cleared on this expedition:
+ * easier right past the edge of the light while the mode is on, the hex's ring otherwise.
+ */
+export function playsAsRing(ring: number, clearedSoFar: number): number {
+  return on ? edgeRing(ring, clearedSoFar + 1) : ring;
 }
 
 /**
