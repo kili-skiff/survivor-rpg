@@ -1,5 +1,5 @@
 import { normalizePath, parseExpedition, type Expedition } from './expedition';
-import { areNeighbors, hexDistance, hexKey, hexNeighbors, ORIGIN, parseHexKey, type Hex } from './hex';
+import { areNeighbors, hexKey, hexNeighbors, ORIGIN, parseHexKey, type Hex } from './hex';
 import type { RunOutcome } from './segment';
 import { inYourLand } from './lightLand';
 import { classifyStep, ringOfKey, sidewaysLimit, stepAllowed } from './pathRule';
@@ -108,25 +108,9 @@ export function travelKind(
   }
   if ((isAtHome(progress) || inLight) && isLit(progress, key)) return 'teleport';
   if (info.poi === 'village' && (isLit(progress, progress.position) || inLight)) return 'teleport';
-  // From anywhere in the light: jump to any lit hex, or straight into a dark hex at the light's edge.
+  // From anywhere in the light: jump to any lit hex. Fights are only ever next to you.
   if (inLight && isLitLand(progress, key)) return 'walk';
-  if (inLight && launchHexFor(progress, target) !== null) return 'fight';
   return 'blocked';
-}
-
-/**
- * Setting out from the light into a dark hex that is not next to you (prototype): the lit hex next to it you
- * set out from, nearest to where you stand. Null when the hex is lit itself or has no lit neighbour.
- */
-export function launchHexFor(progress: WorldProgress, target: Hex): Hex | null {
-  if (isLitLand(progress, hexKey(target))) return null;
-  const at = parseHexKey(progress.position);
-  let best: Hex | null = null;
-  for (const n of hexNeighbors(target)) {
-    if (!isLitLand(progress, hexKey(n))) continue;
-    if (!best || hexDistance(n, at) < hexDistance(best, at)) best = n;
-  }
-  return best;
 }
 
 /**

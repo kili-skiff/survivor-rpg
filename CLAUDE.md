@@ -152,15 +152,14 @@ before it is built, and a playtest closes it. The milestones below them are the 
       the edge, the Light's Blessing, the map showing your land, the path rule for the dark only, the
       Phoenix Feather's price (map reset, save version bump). First a prototype to try how it plays, behind
       a dev switch (built): the village and lit watchfires light the land around them (`LIGHT` in
-      `config/world.ts`), lit land is walked through without a fight and tinted warm, any dark hex at its edge
-      sets out, walking back into the light ends the expedition, going home is free in the light, and fights
+      `config/world.ts`), lit land is walked through without a fight and tinted warm, a dark hex next to you at its
+      edge sets out (fights are only ever next to you), walking back into the light ends the expedition, going home is free in the light, and fights
       right past the edge play easier (`edgeRing`, `playsAsRing`), growing to the real ring with every step into
       the dark; gaps of up to `LIGHT.bridge` hexes between two lights close along the straight way
       across (lights that already touch gain nothing); a watchfire lights one ring around it (`LIGHT.fireRadius`); the hexes you can enter show the
-      ring they play as in Roman numerals at the bottom, with goal and reward symbols on the ones
-      next to you (with none next to you, the `LIGHT.edgeIconCount` nearest), dark land cold and dim beside the warm lit land, and the village has a warm ring on the map; from anywhere in the light you jump to any
-      lit hex or straight into any dark hex at its edge (`launchHexFor`), and lit land with its edge is always
-      shown on the map (`litLandAndEdge`); a dark pocket cut off from the outer dark (at most `LIGHT.pocketMax`
+      ring they play as in Roman numerals at the bottom, dark land cold and dim beside the warm lit land, and
+      the village has a warm ring on the map; from anywhere in the light you jump to any lit hex, and lit land
+      with its edge is always shown on the map (`litLandAndEdge`); a dark pocket cut off from the outer dark (at most `LIGHT.pocketMax`
       hexes, walled in by light) stays lit for good once you have cleared it (`inDarkPocket`, `inYourLand`); the village lights only
       itself (`LIGHT.villageRadius` 0), so a new game starts with fights in ring 1, and a fight is never easier
       than the steps taken into the dark

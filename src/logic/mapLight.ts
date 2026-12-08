@@ -23,12 +23,11 @@ export function brightHexes(world: World, progress: WorldProgress): Set<string> 
   addWithRing(hexKey(ORIGIN));
   for (const key of progress.litWatchfires) addWithRing(key);
   for (const key of progress.expedition?.cleared ?? []) bright.add(key);
-  // Lit land (prototype): the land around the village and the lit watchfires, at full brightness; standing
-  // in the light, every dark hex at its edge can be entered, so those stand out too.
+  // Lit land (prototype): the land around the village and the lit watchfires, at full brightness. Its dark
+  // edge stays dim; only the dark hexes next to you can be entered.
   if (lightModeOn()) {
-    const inLight = isLitLand(progress, progress.position);
     for (const key of litLandAndEdge(progress)) {
-      if (inLight || isLitLand(progress, key)) bright.add(key);
+      if (isLitLand(progress, key)) bright.add(key);
     }
   }
   // Teleports only ever go between the village and lit watchfires.

@@ -3,7 +3,7 @@ import { LANTERN } from '../config/balance';
 import { FOOTSTEPS } from '../config/footsteps';
 import { LANTERN_LOOKS, lanternLook, type LanternLook } from '../config/merchant';
 import { MAP_FOG } from '../config/mapFog';
-import { BIOMES, DEEP_DARK, LIGHT, PATH, POIS, SEASON, WORLD } from '../config/world';
+import { BIOMES, DEEP_DARK, PATH, POIS, SEASON, WORLD } from '../config/world';
 import { EVENT_HEXES } from '../config/events';
 import { isEventHex } from '../logic/events';
 import { isDeepDark } from '../logic/deepDark';
@@ -13,10 +13,8 @@ import { herbForecast } from '../logic/herbs';
 import { questGoals, questMarked, questRevealed, questsAfterMove, toggleTracking } from '../logic/quests';
 import { BIOME_TILES, POI_TILES, TILESET } from '../config/tiles';
 import {
-  areNeighbors,
   hexEquals,
   hexDistance,
-  hexesAround,
   hexesInRectFlat,
   hexKey,
   hexNeighbors,
@@ -32,7 +30,7 @@ import { hash32 } from '../logic/rng';
 import { loadSave, safeStorage, writeSave, type SaveData } from '../logic/save';
 import { lootCount, lootGained } from '../logic/expedition';
 import { goHome, homeWay, teleport, walkHome, walkInLight, walkThrough } from '../logic/journey';
-import { lightModeOn, lightReach, lightSettings, playsAsRing } from '../logic/lightLand';
+import { lightModeOn, lightSettings, playsAsRing } from '../logic/lightLand';
 import { toRoman } from '../logic/roman';
 import { describeEarned, earnDeeds } from '../logic/deeds';
 import { hearthBonus } from '../logic/hearth';
@@ -51,7 +49,6 @@ import {
   blockedBecause,
   isAtHome,
   isLitLand,
-  launchHexFor,
   isCleared,
   isDeadEnd,
   isLit,
@@ -704,11 +701,9 @@ export class WorldMapScene extends Phaser.Scene {
       icon.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
     // Goals change with every expedition, so the symbols follow the current one. They only show next to
-    // the player; in the light, with no dark hex next to you, on the few at its edge nearest to you.
+    // the player.
     const at = parseHexKey(progress.position);
-    const nearest = isLitLand(progress, progress.position) ? this.nearestEdge(progress, at) : null;
-    const nearYou = (key: string, hex: Hex) =>
-      nearest ? nearest.has(key) : hexDistance(at, hex) <= GOALS.iconReach;
+    const nearYou = (_key: string, hex: Hex) => hexDistance(at, hex) <= GOALS.iconReach;
     for (const { hex, goal: icon } of this.views.values()) {
       if (!icon) continue;
       const near = nearYou(hex.key, hex.hex);
@@ -784,30 +779,11 @@ export class WorldMapScene extends Phaser.Scene {
     if (this.enterable && this.enterable.progress === progress && this.enterable.stamp === stamp) {
       return this.enterable.keys;
     }
-    const candidates = new Set<string>();
-    for (const n of hexNeighbors(parseHexKey(progress.position))) candidates.add(hexKey(n));
-    if (isLitLand(progress, progress.position)) {
-      const reach = lightReach() + 1;
-      for (const center of [hexKey(ORIGIN), ...progress.litWatchfires]) {
-        for (const h of hexesAround(parseHexKey(center), reach)) candidates.add(hexKey(h));
-      }
-    }
-    const keys = [...candidates].filter((k) => this.canEnter(parseHexKey(k)));
+    const keys = hexNeighbors(parseHexKey(progress.position))
+      .filter((h) => this.canEnter(h))
+      .map((h) => hexKey(h));
     this.enterable = { progress, stamp, keys };
     return keys;
-  }
-
-  /**
-   * The dark hexes at the light's edge that get goal and reward symbols: all of them next to you, or, with
-   * none next to you, the `LIGHT.edgeIconCount` nearest.
-   */
-  private nearestEdge(progress: WorldProgress, at: Hex): Set<string> {
-    const byDistance = this.enterableFor(progress)
-      .map((key) => ({ key, d: hexDistance(at, parseHexKey(key)) }))
-      .sort((a, b) => a.d - b.d || (a.key < b.key ? -1 : 1));
-    const next = byDistance.filter((e) => e.d <= GOALS.iconReach);
-    const keys = next.length > 0 ? next : byDistance.slice(0, LIGHT.edgeIconCount);
-    return new Set(keys.map((e) => e.key));
   }
 
   private makeDangerLabel(): Phaser.GameObjects.Text {
@@ -1425,7 +1401,7 @@ export class WorldMapScene extends Phaser.Scene {
       return {
         title: 'Your land',
         detail:
-          'You stand in your light. Walk freely through it, and tap a dark hex at its edge to set out: the first fights past the edge are easier.',
+          'You stand in your light. Walk freely through it to its edge, then tap a dark hex next to you to set out: the first fights past the edge are easier.',
         action: goHome,
       };
     }
@@ -1495,7 +1471,7 @@ export class WorldMapScene extends Phaser.Scene {
       return {
         title: `${BIOMES[h.biome].name}${h.poi ? ` · ${POIS[h.poi].name}` : ''} · Your land`,
         detail: here
-          ? 'You stand in your light. Tap a dark hex at its edge to set out.'
+          ? 'You stand in your light. Walk to its edge, then tap a dark hex next to you to set out.'
           : kind === 'walk'
             ? 'Lit land: no fights here.'
             : 'Lit land: walk closer through your light.',
@@ -1824,11 +1800,6 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   private fight(hex: Hex): void {
-    // Lit land (prototype): a dark hex at the light's edge further away: first step onto the lit hex next to it.
-    if (lightModeOn() && !areNeighbors(parseHexKey(this.save.world.position), hex)) {
-      const launch = launchHexFor(this.save.world, hex);
-      if (launch) this.commit(walkInLight(this.save, launch));
-    }
     const data: GameSceneData = { hexKey: hexKey(hex) };
     this.scene.start('Game', data);
   }

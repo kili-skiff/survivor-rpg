@@ -5,7 +5,7 @@ import { setLightMode, tuneLight } from './lightLand';
 import { brightHexes } from './mapLight';
 import { emptySave, type SaveData } from './save';
 import { createStartLoadout } from './stats';
-import { homeIsFree, isDeadEnd, isLitLand, launchHexFor, travelKind, walkTo } from './worldProgress';
+import { homeIsFree, isDeadEnd, isLitLand, travelKind, walkTo } from './worldProgress';
 import { allHexes, generateWorld } from './worldgen';
 
 const world = generateWorld('light-test', 1, 8);
@@ -85,18 +85,16 @@ describe('lit land', () => {
     expect(back.world.position).toBe(hexKey(edge));
   });
 
-  it('jumps to any lit hex and straight into any dark hex at the edge from anywhere in the light', () => {
+  it('jumps to any lit hex, but fights only next to you', () => {
     lightOn();
     const save = standingOn(ORIGIN, [fire.key]);
     const farLit = hexNeighbors(fire.hex)[0];
     expect(travelKind(world, save.world, farLit)).toBe('walk');
     const edgeDark = hexesAround(fire.hex, 3).find(
-      (h) => hexDistance(h, fire.hex) === 3 && !isLitLand(save.world, hexKey(h)),
+      (h) =>
+        hexDistance(h, fire.hex) === 3 && hexDistance(h, ORIGIN) > 2 && !isLitLand(save.world, hexKey(h)),
     )!;
-    expect(travelKind(world, save.world, edgeDark)).toBe('fight');
-    const launch = launchHexFor(save.world, edgeDark)!;
-    expect(isLitLand(save.world, hexKey(launch))).toBe(true);
-    expect(hexDistance(launch, edgeDark)).toBe(1);
+    expect(travelKind(world, save.world, edgeDark)).toBe('blocked');
   });
 
   it('does not jump into the dark from the dark', () => {
