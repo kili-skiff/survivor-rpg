@@ -142,14 +142,19 @@ The milestones of [docs/beta.md](docs/beta.md), in this order. Each is a handful
 before it is built, and a playtest closes it. The milestones below them are the history and the backlog.
 
 - [ ] B1, pushing back the dark: lit land that grows and connects, no fights in the light, setting out from
-      the edge, the Light's Blessing, the map showing your land (map reset, save version bump)
-- [ ] B2, Hearts and bosses: a Heart of the Night with its grounds and a boss per near biome region, a new
-      main weapon from every boss, the blacksmith freed by the first boss
-- [ ] B3, sound and impact: music, sound effects, hit and kill feedback, the key moments, a title screen
-- [ ] B4, equipment and choices: slots, bag and stash, about 15 pieces in three rarities, the Hearth as
-      either-or pairs, the blacksmith's merge of two copies
+      the edge, the Light's Blessing, the map showing your land, the path rule for the dark only, the
+      Phoenix Feather's price (map reset, save version bump)
+- [ ] B2, Hearts, bosses and enemies: a Heart of the Night with its grounds and a boss per near biome region,
+      a new main weapon from every boss, the blacksmith freed by the first boss, elites with a mechanic,
+      one or two new enemy types per beta biome
+- [ ] B3, sound and impact: music, sound effects, hit and kill feedback, the key moments, a title screen,
+      the swarm's finetuning
+- [ ] B4, equipment and choices: the house panel, slots, bag and stash, about 15 pieces in three rarities,
+      the Hearth as either-or pairs with unlocks, two or three new extra weapons, the blacksmith's merge of
+      two copies
 - [ ] B5, the look: the swap to the chosen art (the art direction is settled in parallel, without code)
-- [ ] B6, ready for strangers: onboarding, balance over the golden path, phone performance, save safety,
+- [ ] B6, ready for strangers: onboarding (the elder's lines, hints on the path rule and the light),
+      balance over the golden path (experience against enemy health), phone performance, save safety,
       release settings, the itch.io page
 
 ### Milestone 1: vertical slice

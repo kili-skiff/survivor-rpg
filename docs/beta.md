@@ -246,24 +246,37 @@ so a swap means new files, not new code. Sound can start now, whatever the art b
 ## Milestones
 
 Each milestone is a handful of small PRs, each planned before it is built. A playtest closes each one.
+This is a lot of work and that is fine: there is no date, and each milestone already makes the game better
+on its own.
 The order puts what changes the core loop, the map and the save first, and the polish after it, so sound and
 art are made for things that already exist.
 
+Items marked _(can slip)_ are wanted for the beta but may move behind it if a milestone grows too long; the
+rest is the core of each milestone.
+
 1. **B1, pushing back the dark:** lit land that grows and connects, no fights in the light, setting out from
-   the edge, the Light's Blessing, the map showing your land. A map reset (generator version bump) and a
-   save version bump. It answers the biggest gap first: a reason to go out.
-2. **B2, Hearts and bosses:** a Heart of the Night with its grounds and a boss per near biome region, a new
-   main weapon from every boss, the blacksmith freed by the first boss, the elder's lines that lead there.
-   The sleeping beast's planned mechanics (leap and slam, rage at half health) are a first step for bosses.
+   the edge, the Light's Blessing, the map showing your land, the path rule for the dark only and a fresh look
+   at the Phoenix Feather's price. A map reset (generator version bump) and a save version bump. It answers
+   the biggest gap first: a reason to go out.
+2. **B2, Hearts, bosses and enemies:** a Heart of the Night with its grounds and a boss per near biome region,
+   a new main weapon from every boss, the blacksmith freed by the first boss, the elder's lines that lead
+   there. The sleeping beast's planned mechanics (leap and slam, rage at half health) are a first step for
+   bosses. With the same tools: elites with a mechanic of their own (small heralds of the bosses), and one or
+   two enemy types of its own per beta biome (ranged, runners that pass by, bat flocks sweeping across)
+   _(the enemy types can slip, except one new type per biome)_.
 3. **B3, sound and impact:** music and sound effects with settings for both, hit and kill feedback, the key
-   moments (the light spreading, a Heart going out, a boss falling), a title screen.
-4. **B4, equipment and choices:** the slots, the bag and the stash, about 15 pieces in three rarities, drops
-   in the dark and from bosses, the Hearth as either-or pairs, last the blacksmith's upgrade from two
-   copies. A save version bump.
+   moments (the light spreading, a Heart going out, a boss falling), a title screen, and the swarm's
+   finetuning, so a crowd moves smoothly instead of shoving.
+4. **B4, equipment and choices:** the house panel in the village (stash, belt, equipment), the slots, the bag,
+   about 15 pieces in three rarities, drops in the dark and from bosses, the Hearth as either-or pairs and
+   unlocks there (extra weapons and cards join the runs once unlocked), two or three new extra weapons (for
+   example a mortar against crowds, a weapon that leaves traps), last the blacksmith's upgrade from two
+   copies _(can slip)_. A save version bump.
 5. **B5, the look:** the swap to the chosen art: enemies, bosses, pickups, equipment icons, event props, the
    map's light, the UI skin.
-6. **B6, ready for strangers:** onboarding, a balance pass over the whole golden path, phone performance,
-   save safety, release settings, the itch.io page.
+6. **B6, ready for strangers:** onboarding (the elder's lines and a one-time hint on the path rule and the
+   light), a balance pass over the whole golden path (with a check that experience keeps up with enemy
+   health), phone performance, save safety, release settings, the itch.io page.
 
 **In parallel, from now on, without code:** settle the art direction (look at packs, set a budget, maybe
 find an artist) and write the style sheet, so the decision stands when B5 begins. A few plain hit and kill
