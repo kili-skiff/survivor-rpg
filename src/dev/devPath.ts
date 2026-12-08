@@ -33,3 +33,13 @@ export function cyclePathDev(): number {
   }
   return next;
 }
+
+/** Back to `PATH.sidewaysStepsPerRing`. */
+export function resetPathDev(): void {
+  overrideSidewaysLimit(null);
+  try {
+    window.localStorage.removeItem(KEY);
+  } catch {
+    // No storage: nothing was saved.
+  }
+}

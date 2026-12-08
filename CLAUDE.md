@@ -35,7 +35,8 @@ its order; what it parks waits until after the beta.
   lighting only itself "village r0", on with ring 1 lit too "village r1"), "fire r1-3"
   (a lit watchfire's light radius), "edge -0 to -4" (how many rings easier the first dark hex plays; each
   later step one ring less; never easier than the steps taken), "bridge 0-3" (gaps between two lights that close) and "pockets on/off" (dark pockets
-  in your land stay lit once cleared), kept per device; in a fight a foldable "DEV" panel (its header shows the frame rate and enemies and names the active
+  in your land stay lit once cleared) and "reset to defaults" (the `LIGHT` values with the light on, and the
+  config's sideways steps), kept per device; in a fight a foldable "DEV" panel (its header shows the frame rate and enemies and names the active
   modes; tapped, it shows the details and the buttons in short groups; it hides while a menu is open) with
   "clear" (wins the fight), "god" (no damage, much stronger, whole screen lit), "elite" (spawns one) and
   "level up" (opens a level-up menu), "wild" (every weapon and item at its highest level), "🎲 build L10"

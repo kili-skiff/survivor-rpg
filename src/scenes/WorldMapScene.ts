@@ -3,7 +3,7 @@ import { LANTERN } from '../config/balance';
 import { FOOTSTEPS } from '../config/footsteps';
 import { LANTERN_LOOKS, lanternLook, type LanternLook } from '../config/merchant';
 import { MAP_FOG } from '../config/mapFog';
-import { BIOMES, DEEP_DARK, LIGHT, POIS, SEASON, WORLD } from '../config/world';
+import { BIOMES, DEEP_DARK, LIGHT, PATH, POIS, SEASON, WORLD } from '../config/world';
 import { EVENT_HEXES } from '../config/events';
 import { isEventHex } from '../logic/events';
 import { isDeepDark } from '../logic/deepDark';
@@ -66,14 +66,16 @@ import { REWARDS } from '../config/rewards';
 import { rewardLabel } from '../logic/rewards';
 import { allHexes, seasonWorld, segmentForHex, type World, type WorldHex } from '../logic/worldgen';
 import { DEV_FIRES_RADIUS, jumpTo, toggleAllWatchfires } from '../dev/devLogic'; // DEV:
-import { cyclePathDev, loadPathDev } from '../dev/devPath'; // DEV:
+import { cyclePathDev, loadPathDev, resetPathDev } from '../dev/devPath'; // DEV:
 import {
   cycleBridgeDev,
   cycleEdgeDev,
   cycleFireRadiusDev,
   cyclePocketsDev,
   edgeStart,
+  lightDevIsDefault,
   loadLightDev,
+  resetLightDev,
   toggleLightDev,
 } from '../dev/devLight'; // DEV:
 import { sidewaysLimit } from '../logic/pathRule';
@@ -1306,6 +1308,16 @@ export class WorldMapScene extends Phaser.Scene {
         },
       );
     }
+    // Back to the config values: the lit land on with `LIGHT`, and the path rule's sideways steps.
+    const isDefault = lightDevIsDefault() && sidewaysLimit() === PATH.sidewaysStepsPerRing;
+    buttons.push({
+      label: isDefault ? 'defaults ✓' : 'reset to defaults',
+      active: !isDefault,
+      run: () => {
+        resetLightDev();
+        resetPathDev();
+      },
+    });
     // Wraps to a second row before it reaches the quest button on the right.
     const maxRight = this.scale.width - this.sa.right - 150 * u;
     let x = left;

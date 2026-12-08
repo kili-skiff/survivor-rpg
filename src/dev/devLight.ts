@@ -125,3 +125,28 @@ export function cyclePocketsDev(): void {
   const now = current();
   store({ ...now, pockets: now.pockets > 0 ? 0 : LIGHT.pocketMax || POCKETS[1] });
 }
+
+/** Back to the `LIGHT` values, with the lit land on. */
+export function resetLightDev(): void {
+  store({
+    on: true,
+    village: LIGHT.villageRadius,
+    fireRadius: LIGHT.fireRadius,
+    edge: LIGHT.edgeDiscount[0] ?? 0,
+    bridge: LIGHT.bridge,
+    pockets: LIGHT.pocketMax,
+  });
+}
+
+/** Whether every value is the `LIGHT` one and the lit land is on. */
+export function lightDevIsDefault(): boolean {
+  const now = current();
+  return (
+    now.on &&
+    now.village === LIGHT.villageRadius &&
+    now.fireRadius === LIGHT.fireRadius &&
+    now.edge === (LIGHT.edgeDiscount[0] ?? 0) &&
+    now.bridge === LIGHT.bridge &&
+    now.pockets === LIGHT.pocketMax
+  );
+}
