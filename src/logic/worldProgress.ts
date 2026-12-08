@@ -1,7 +1,7 @@
 import { normalizePath, parseExpedition, type Expedition } from './expedition';
 import { areNeighbors, hexDistance, hexKey, hexNeighbors, ORIGIN, parseHexKey, type Hex } from './hex';
 import type { RunOutcome } from './segment';
-import { inLitLand } from './lightLand';
+import { inYourLand } from './lightLand';
 import { classifyStep, ringOfKey, sidewaysLimit, stepAllowed } from './pathRule';
 import type { World } from './worldgen';
 
@@ -69,7 +69,7 @@ export function isAtHome(progress: WorldProgress): boolean {
 
 /** Lit land (prototype, `logic/lightLand.ts`): no fights, walked through freely. False while it is off. */
 export function isLitLand(progress: WorldProgress, key: string): boolean {
-  return inLitLand(progress.litWatchfires, key);
+  return inYourLand(progress.litWatchfires, progress.cleared, key);
 }
 
 /**

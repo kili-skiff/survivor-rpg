@@ -13,12 +13,15 @@ export const FIRE_RADII = [1, 2, 3] as const;
 export const EDGE_EASINGS = [0, 1, 2, 3, 4] as const;
 /** Gaps between two lights that close, in hexes. */
 export const BRIDGES = [0, 1, 2, 3] as const;
+/** Largest dark pocket that stays lit once cleared; 0 = off. */
+export const POCKETS = [0, 12] as const;
 
 interface Stored {
   on: boolean;
   fireRadius: number;
   edge: number;
   bridge: number;
+  pockets: number;
 }
 
 /** The easing list for a start value: 3 gives [3, 2, 1]. */
@@ -35,7 +38,12 @@ export function edgeStart(): number {
 
 function apply(stored: Stored): void {
   setLightMode(stored.on);
-  tuneLight({ fireRadius: stored.fireRadius, bridge: stored.bridge, edgeDiscount: easingFor(stored.edge) });
+  tuneLight({
+    fireRadius: stored.fireRadius,
+    bridge: stored.bridge,
+    pocketMax: stored.pockets,
+    edgeDiscount: easingFor(stored.edge),
+  });
 }
 
 function current(): Stored {
@@ -44,6 +52,7 @@ function current(): Stored {
     fireRadius: lightSettings().fireRadius,
     edge: edgeStart(),
     bridge: lightSettings().bridge,
+    pockets: lightSettings().pocketMax,
   };
 }
 
@@ -68,6 +77,7 @@ export function loadLightDev(): void {
       fireRadius: typeof d.fireRadius === 'number' ? d.fireRadius : LIGHT.fireRadius,
       edge: typeof d.edge === 'number' ? d.edge : (LIGHT.edgeDiscount[0] ?? 0),
       bridge: typeof d.bridge === 'number' ? d.bridge : LIGHT.bridge,
+      pockets: typeof d.pockets === 'number' ? d.pockets : LIGHT.pocketMax,
     });
   } catch {
     // No storage or a broken value: the config stays.
@@ -94,4 +104,9 @@ export function cycleBridgeDev(): void {
   const now = current();
   const at = BRIDGES.indexOf(now.bridge as (typeof BRIDGES)[number]);
   store({ ...now, bridge: BRIDGES[(at + 1) % BRIDGES.length] });
+}
+
+export function cyclePocketsDev(): void {
+  const now = current();
+  store({ ...now, pockets: now.pockets > 0 ? 0 : LIGHT.pocketMax || POCKETS[1] });
 }

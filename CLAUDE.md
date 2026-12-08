@@ -32,7 +32,8 @@ its order; what it parks waits until after the beta.
   "jump here" and "sideways 0-3" (how many sideways steps per ring the path rule allows, `dev/devPath.ts`) on the map,
   and below the header the lit land prototype (`dev/devLight.ts`, `logic/lightLand.ts`): "light on/off", "fire r1-3"
   (a lit watchfire's light radius), "edge -0 to -4" (how many rings easier the first dark hex plays; each
-  later step one ring less) and "bridge 0-3" (gaps between two lights that close), kept per device; in a fight a foldable "DEV" panel (its header shows the frame rate and enemies and names the active
+  later step one ring less), "bridge 0-3" (gaps between two lights that close) and "pockets on/off" (dark pockets
+  in your land stay lit once cleared), kept per device; in a fight a foldable "DEV" panel (its header shows the frame rate and enemies and names the active
   modes; tapped, it shows the details and the buttons in short groups; it hides while a menu is open) with
   "clear" (wins the fight), "god" (no damage, much stronger, whole screen lit), "elite" (spawns one) and
   "level up" (opens a level-up menu), "wild" (every weapon and item at its highest level), "🎲 build L10"
@@ -154,7 +155,8 @@ before it is built, and a playtest closes it. The milestones below them are the 
       the dark; gaps of up to `LIGHT.bridge` hexes between two lights close; the hexes you can enter show the
       ring they play as, and the village has a warm ring on the map; from anywhere in the light you jump to any
       lit hex or straight into any dark hex at its edge (`launchHexFor`), and lit land with its edge is always
-      shown on the map (`litLandAndEdge`)
+      shown on the map (`litLandAndEdge`); a dark pocket cut off from the outer dark (at most `LIGHT.pocketMax`
+      hexes, walled in by light) stays lit for good once you have cleared it (`inDarkPocket`, `inYourLand`)
 - [ ] B2, Hearts, bosses and enemies: a Heart of the Night with its grounds and a boss per near biome region,
       a new main weapon from every boss, the blacksmith freed by the first boss, elites with a mechanic,
       one or two new enemy types per beta biome

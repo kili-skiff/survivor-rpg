@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { edgeRing, inLitLand, setLightMode, tuneLight } from './lightLand';
+import { edgeRing, inDarkPocket, inLitLand, inYourLand, setLightMode, tuneLight } from './lightLand';
 
 afterEach(() => {
   setLightMode(false);
@@ -62,5 +62,37 @@ describe('edgeRing', () => {
 
   it('never goes below ring 1', () => {
     expect(edgeRing(2, 1, [3])).toBe(1);
+  });
+});
+
+describe('dark pockets', () => {
+  // Fires around a single dark hex at 10,0 (fire radius 0: each fire lights only its own hex).
+  const ring = ['11,0', '9,0', '10,1', '10,-1', '11,-1', '9,1'];
+  const tight = { villageRadius: 0, fireRadius: 0, bridge: 0 };
+
+  it('finds a dark hex walled in by light', () => {
+    setLightMode(true);
+    tuneLight({ ...tight, pocketMax: 12 });
+    expect(inDarkPocket(ring, '10,0')).toBe(true);
+    expect(inDarkPocket(ring, '20,0')).toBe(false);
+  });
+
+  it('lights a pocket only once it has been cleared', () => {
+    setLightMode(true);
+    tuneLight({ ...tight, pocketMax: 12 });
+    expect(inYourLand(ring, [], '10,0')).toBe(false);
+    expect(inYourLand(ring, ['10,0'], '10,0')).toBe(true);
+  });
+
+  it('keeps cleared hexes in the open dark dark', () => {
+    setLightMode(true);
+    tuneLight({ ...tight, pocketMax: 12 });
+    expect(inYourLand(ring.slice(1), ['10,0'], '10,0')).toBe(false);
+  });
+
+  it('can be turned off', () => {
+    setLightMode(true);
+    tuneLight({ ...tight, pocketMax: 0 });
+    expect(inYourLand(ring, ['10,0'], '10,0')).toBe(false);
   });
 });

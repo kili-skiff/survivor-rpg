@@ -61,13 +61,16 @@ export function litLandAndEdge(progress: WorldProgress): Set<string> {
   const out = new Set<string>();
   if (!lightModeOn()) return out;
   const reach = lightReach();
+  const add = (h: Hex) => {
+    const key = hexKey(h);
+    if (!isLitLand(progress, key)) return;
+    out.add(key);
+    for (const n of hexNeighbors(h)) out.add(hexKey(n));
+  };
   for (const center of [hexKey(ORIGIN), ...progress.litWatchfires]) {
-    for (const h of hexesAround(parseHexKey(center), reach)) {
-      const key = hexKey(h);
-      if (!isLitLand(progress, key)) continue;
-      out.add(key);
-      for (const n of hexNeighbors(h)) out.add(hexKey(n));
-    }
+    for (const h of hexesAround(parseHexKey(center), reach)) add(h);
   }
+  // Pockets you closed can lie a little further from every light.
+  for (const key of progress.cleared) add(parseHexKey(key));
   return out;
 }

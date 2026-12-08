@@ -3,12 +3,13 @@
 // with it off the map plays as before. Pure and tested.
 
 import { LIGHT } from '../config/world';
-import { hexDistance, ORIGIN, parseHexKey } from './hex';
+import { hexDistance, hexKey, hexNeighbors, ORIGIN, parseHexKey } from './hex';
 
 export interface LightSettings {
   villageRadius: number;
   fireRadius: number;
   bridge: number;
+  pocketMax: number;
   edgeDiscount: readonly number[];
 }
 
@@ -27,6 +28,7 @@ export function lightModeOn(): boolean {
 /** Replaces some of the `LIGHT` values (dev tuning); missing ones keep the config value. */
 export function tuneLight(values: Partial<LightSettings>): void {
   settings = { ...LIGHT, ...values };
+  pocketCache = null;
 }
 
 export function lightSettings(): LightSettings {
@@ -70,4 +72,57 @@ export function playsAsRing(ring: number, clearedSoFar: number): number {
 export function edgeRing(ring: number, depth: number, discount = settings.edgeDiscount): number {
   const off = depth >= 1 ? (discount[depth - 1] ?? 0) : 0;
   return Math.max(1, ring - off);
+}
+
+/**
+ * Whether a dark hex lies in a pocket cut off from the outer dark: the dark around it, found step by step
+ * through hexes that are not lit, holds at most `max` hexes and is walled in by light on every side.
+ */
+export function inDarkPocket(
+  litWatchfires: readonly string[],
+  key: string,
+  max = settings.pocketMax,
+): boolean {
+  if (!on || max <= 0 || inLitLand(litWatchfires, key)) return false;
+  const seen = new Set([key]);
+  const queue = [key];
+  while (queue.length > 0) {
+    const at = queue.shift()!;
+    for (const n of hexNeighbors(parseHexKey(at))) {
+      const k = hexKey(n);
+      if (seen.has(k) || inLitLand(litWatchfires, k)) continue;
+      seen.add(k);
+      if (seen.size > max) return false;
+      queue.push(k);
+    }
+  }
+  return true;
+}
+
+let pocketCache: {
+  fires: readonly string[];
+  cleared: readonly string[];
+  lit: Map<string, boolean>;
+} | null = null;
+
+/**
+ * Lit land with the pockets you closed: lit by a light (`inLitLand`), or a hex of a dark pocket you have
+ * cleared at least once (`cleared`). Remembered per list of fires and cleared hexes, as the map asks often.
+ */
+export function inYourLand(
+  litWatchfires: readonly string[],
+  cleared: readonly string[],
+  key: string,
+): boolean {
+  if (!on) return false;
+  if (inLitLand(litWatchfires, key)) return true;
+  if (!pocketCache || pocketCache.fires !== litWatchfires || pocketCache.cleared !== cleared) {
+    pocketCache = { fires: litWatchfires, cleared, lit: new Map() };
+  }
+  let lit = pocketCache.lit.get(key);
+  if (lit === undefined) {
+    lit = cleared.includes(key) && inDarkPocket(litWatchfires, key);
+    pocketCache.lit.set(key, lit);
+  }
+  return lit;
 }

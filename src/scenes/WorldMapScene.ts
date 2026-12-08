@@ -70,6 +70,7 @@ import {
   cycleBridgeDev,
   cycleEdgeDev,
   cycleFireRadiusDev,
+  cyclePocketsDev,
   edgeStart,
   loadLightDev,
   toggleLightDev,
@@ -768,7 +769,7 @@ export class WorldMapScene extends Phaser.Scene {
    * at its edge. Worked out again only when the progress or the light changes.
    */
   private enterableFor(progress: WorldProgress): string[] {
-    const stamp = `${lightSettings().fireRadius}/${lightSettings().bridge}`;
+    const stamp = `${lightSettings().fireRadius}/${lightSettings().bridge}/${lightSettings().pocketMax}`;
     if (this.enterable && this.enterable.progress === progress && this.enterable.stamp === stamp) {
       return this.enterable.keys;
     }
@@ -1269,6 +1270,11 @@ export class WorldMapScene extends Phaser.Scene {
           label: `bridge ${lightSettings().bridge}`,
           active: lightSettings().bridge > 0,
           run: cycleBridgeDev,
+        },
+        {
+          label: lightSettings().pocketMax > 0 ? 'pockets on' : 'pockets off',
+          active: lightSettings().pocketMax > 0,
+          run: cyclePocketsDev,
         },
       );
     }

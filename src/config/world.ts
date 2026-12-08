@@ -42,6 +42,11 @@ export const LIGHT = {
    */
   bridge: 2,
   /**
+   * Dark pockets inside your land: a dark hex cut off from the outer dark (its dark area holds at most this
+   * many hexes, all walled in by light) stays lit for good once you have cleared it. 0 turns it off.
+   */
+  pocketMax: 12,
+  /**
    * How many rings easier a fight plays, by the step into the dark on this expedition: the first dark hex
    * plays `edgeDiscount[0]` rings easier, the second `[1]`, and so on; past the list the real ring. Never
    * below ring 1.
