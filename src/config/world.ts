@@ -24,6 +24,25 @@ export const PATH = {
   sidewaysStepsPerRing: 0,
 } as const;
 
+/**
+ * Pushing back the dark (docs/beta.md, B1), a prototype behind a dev switch for now (`dev/devLight.ts`):
+ * the village and every lit watchfire light the land around them; lit land has no fights, you walk through
+ * it freely and set out from its edge. Fights right past the edge are easier and grow to the hex's real
+ * ring with every step into the dark.
+ */
+export const LIGHT = {
+  /** Hexes within this distance of the village are lit */
+  villageRadius: 1,
+  /** Hexes within this distance of a lit watchfire are lit */
+  fireRadius: 2,
+  /**
+   * How many rings easier a fight plays, by the step into the dark on this expedition: the first dark hex
+   * plays `edgeDiscount[0]` rings easier, the second `[1]`, and so on; past the list the real ring. Never
+   * below ring 1.
+   */
+  edgeDiscount: [3, 2, 1] as readonly number[],
+};
+
 export const WORLD = {
   /** Share of hexes where herbs grow; the others are empty, so finding herbs stays rewarding */
   herbHexShare: 0.3,

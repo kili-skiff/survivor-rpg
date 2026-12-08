@@ -28,7 +28,8 @@ import { brightHexes, distantGlow } from '../logic/mapLight';
 import { hash32 } from '../logic/rng';
 import { loadSave, safeStorage, writeSave, type SaveData } from '../logic/save';
 import { lootCount, lootGained } from '../logic/expedition';
-import { goHome, homeWay, teleport, walkHome, walkThrough } from '../logic/journey';
+import { goHome, homeWay, teleport, walkHome, walkInLight, walkThrough } from '../logic/journey';
+import { lightModeOn, lightSettings } from '../logic/lightLand';
 import { describeEarned, earnDeeds } from '../logic/deeds';
 import { hearthBonus } from '../logic/hearth';
 import { computePlayerStats, createStartLoadout } from '../logic/stats';
@@ -45,6 +46,7 @@ import { MenuPanel } from '../panels/MenuPanel';
 import {
   blockedBecause,
   isAtHome,
+  isLitLand,
   isCleared,
   isDeadEnd,
   isLit,
@@ -60,6 +62,7 @@ import { rewardLabel } from '../logic/rewards';
 import { allHexes, seasonWorld, segmentForHex, type World, type WorldHex } from '../logic/worldgen';
 import { DEV_FIRES_RADIUS, jumpTo, toggleAllWatchfires } from '../dev/devLogic'; // DEV:
 import { cyclePathDev, loadPathDev } from '../dev/devPath'; // DEV:
+import { cycleEdgeDev, cycleFireRadiusDev, edgeStart, loadLightDev, toggleLightDev } from '../dev/devLight'; // DEV:
 import { sidewaysLimit } from '../logic/pathRule';
 import { devButtonStyle, isDevMode } from '../dev/devMode'; // DEV:
 import { safeArea, viewportSize, type SafeArea } from '../ui/display';
@@ -69,6 +72,8 @@ import { expeditionHome } from '../dev/expeditionStatsStore'; // DEV:
 import type { GameSceneData } from './GameScene';
 import type { VillageSceneData } from './VillageScene';
 
+/** Lit land (prototype) on the map: warm, like the light of the fires. */
+const LIT_LAND_TINT = 0xffdca8;
 const FOG_FILL = 0x17141f;
 const FOG_EDGE = 0x2b2638;
 const VILLAGE_FILL = 0x8a6a2a;
@@ -219,6 +224,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   create(): void {
     loadPathDev(); // DEV: the sideways-steps switch
+    loadLightDev(); // DEV: the lit land prototype
     this.world = seasonWorld();
     this.save = loadSave(safeStorage());
     this.selected = null;
@@ -617,7 +623,11 @@ export class WorldMapScene extends Phaser.Scene {
       image.setVisible(discovered);
       if (discovered) {
         // The deep dark beyond the tower stays darker and colder, even when lit.
-        const full = isDeepDark(hex.ring) ? DEEP_DARK.mapTint : 0xffffff;
+        const full = isLitLand(progress, hex.key)
+          ? LIT_LAND_TINT
+          : isDeepDark(hex.ring)
+            ? DEEP_DARK.mapTint
+            : 0xffffff;
         image.setTint(mixColor(MAP_FOG.dim.tint, full, this.lightOf(hex.key)));
       }
     }
@@ -689,7 +699,11 @@ export class WorldMapScene extends Phaser.Scene {
     // Event hexes of this expedition: a "?" you can see from afar, until the event is done.
     for (const { hex, mark } of this.views.values()) {
       if (!mark) continue;
-      const shown = this.isVisible(hex.key) && !isUsedUp(progress, hex.key) && this.isEventHere(hex);
+      const shown =
+        this.isVisible(hex.key) &&
+        !isUsedUp(progress, hex.key) &&
+        !isLitLand(progress, hex.key) &&
+        this.isEventHere(hex);
       mark.setVisible(shown);
       if (shown) mark.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
@@ -1030,6 +1044,8 @@ export class WorldMapScene extends Phaser.Scene {
       this.devFiresButton(reveal.x - reveal.width - 8 * u, this.sa.top + 14 * u);
       // Below the other two, level with the status line: the row above would cover the title.
       this.devPathButton(W - this.sa.right - 16 * u - 52 * u, this.sa.top + 44 * u);
+      // On the left below the header: the header's rows are full on a phone.
+      this.devLightButtons(left, this.headerH + 10 * u);
     }
     this.menuButton(W - this.sa.right - 16 * u - 20 * u, this.sa.top + 14 * u + 20 * u);
     if (questGoals(this.save.quests, this.world, this.save.world).length > 0) {
@@ -1138,6 +1154,35 @@ export class WorldMapScene extends Phaser.Scene {
     });
   }
 
+  // DEV: the lit land prototype (docs/beta.md, B1): on or off, a watchfire's light radius, the easier edge.
+  private devLightButtons(left: number, y: number): void {
+    const u = this.u;
+    const refresh = () => {
+      this.brightFor = null;
+      this.selected = null;
+      this.buildHud();
+    };
+    const on = lightModeOn();
+    const buttons: { label: string; active: boolean; run: () => void }[] = [
+      { label: on ? 'DEV  light on' : 'DEV  light off', active: on, run: toggleLightDev },
+    ];
+    if (on) {
+      buttons.push(
+        { label: `fire r${lightSettings().fireRadius}`, active: true, run: cycleFireRadiusDev },
+        { label: `edge -${edgeStart()}`, active: edgeStart() > 0, run: cycleEdgeDev },
+      );
+    }
+    let x = left;
+    for (const b of buttons) {
+      const t = this.text(x, y, b.label, 12, devButtonStyle(u, b.active));
+      t.setInteractive({ useHandCursor: true }).on('pointerup', () => {
+        b.run();
+        refresh();
+      });
+      x += t.width + 8 * u;
+    }
+  }
+
   /** Dev mode only: shows the whole map without saving anything as discovered. */
   // DEV: lifts the fog on screen only; nothing is saved as discovered.
   private devRevealButton(x: number, y: number): Phaser.GameObjects.Text {
@@ -1209,6 +1254,14 @@ export class WorldMapScene extends Phaser.Scene {
         : way === 'feather'
           ? 'Move on, or burn a Phoenix Feather to go home with all your loot.'
           : 'No way home from here without a Phoenix Feather: reach a lit watchfire or the land next to the village.';
+    if (!this.selected && isLitLand(progress, progress.position)) {
+      return {
+        title: 'Your land',
+        detail:
+          'You stand in your light. Walk freely through it, and tap a dark hex at its edge to set out: the first fights past the edge are easier.',
+        action: goHome,
+      };
+    }
     if (!this.selected) {
       return {
         title: 'Choose your path',
@@ -1268,6 +1321,23 @@ export class WorldMapScene extends Phaser.Scene {
             ? 'Going home ends the expedition. You keep all your loot.'
             : 'Your home. No monsters here.',
         action: here ? { label: 'Enter village', run: () => this.enterVillage() } : homeAction,
+      };
+    }
+    // Lit land (prototype): no fights; walked through, or travelled to at a lit watchfire.
+    if (isLitLand(progress, key) && kind !== 'teleport') {
+      return {
+        title: `${BIOMES[h.biome].name}${h.poi ? ` · ${POIS[h.poi].name}` : ''} · Your land`,
+        detail: here
+          ? 'You stand in your light. Tap a dark hex at its edge to set out.'
+          : kind === 'walk'
+            ? 'Lit land: no fights here.'
+            : 'Lit land: walk closer through your light.',
+        herbs,
+        action: here
+          ? goHome
+          : kind === 'walk'
+            ? { label: 'Walk here', run: () => this.walk(h.hex) }
+            : undefined,
       };
     }
     if (kind === 'teleport') {
@@ -1598,7 +1668,11 @@ export class WorldMapScene extends Phaser.Scene {
   /** Walking without a fight: into the village, or back through a hex cleared on this expedition. */
   private walk(hex: Hex): void {
     if (this.world.hexes.get(hexKey(hex))?.poi === 'village') this.walkHome(hex);
-    else this.walkThrough(hex);
+    else if (isLitLand(this.save.world, hexKey(hex))) {
+      // Back into the light (prototype): the expedition ends here, its loot goes into the stash.
+      this.commit(walkInLight(this.save, hex));
+      this.centerOn(hex);
+    } else this.walkThrough(hex);
   }
 
   private walkThrough(hex: Hex): void {
