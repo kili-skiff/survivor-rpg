@@ -1,7 +1,8 @@
 import * as Phaser from 'phaser';
 import { ELITE } from '../config/balance';
 import { ENEMIES } from '../config/enemies';
-import { EVENT_HEXES, EVENT_RULES, EVENTS, type EventId } from '../config/events';
+import { EVENT_HEXES, EVENT_RULES, EVENTS, HUT_ROOM, type EventId } from '../config/events';
+import { VILLAGE_ASSETS } from '../config/village';
 import { CHARACTER_SPRITES, SHEET } from '../config/sprites';
 import type { EdgeIndicator } from './HerbSystem';
 import type { LightSource } from './LightingSystem';
@@ -12,6 +13,10 @@ export const EVENT_COLOR = 0xc084fc;
 const SLEEP_FRAME = 4;
 /** How long the beast takes to get up when woken (ms) */
 const WAKE_MS = 600;
+/** The lantern from the village props: three frames of a flickering flame */
+const LANTERN_FRAMES = ['lantern-0', 'lantern-1', 'lantern-2'];
+const LANTERN_ANIM = 'event-lantern-flicker';
+const LANTERN_SCALE = 1;
 
 interface Target {
   x: number;
@@ -58,10 +63,47 @@ export class EventSystem {
         .setTint(0xc8c8d0)
         .setDepth(1.5);
       this.sleep();
+    } else if (event === 'hut' && hasFrame(scene, HUT_ROOM.frame)) {
+      // The little stone house of the village, darker; its door is at the middle of its foot.
+      this.image = scene.add
+        .sprite(this.x, this.y, VILLAGE_ASSETS.props.key, HUT_ROOM.frame)
+        .setOrigin(0.5, 1)
+        .setScale(HUT_ROOM.scale)
+        .setTint(HUT_ROOM.tint)
+        .setDepth(1.5);
+    } else if (event === 'lantern' && LANTERN_FRAMES.every((f) => hasFrame(scene, f))) {
+      if (!scene.anims.exists(LANTERN_ANIM)) {
+        scene.anims.create({
+          key: LANTERN_ANIM,
+          frames: LANTERN_FRAMES.map((frame) => ({ key: VILLAGE_ASSETS.props.key, frame })),
+          frameRate: 5,
+          repeat: -1,
+        });
+      }
+      this.shadow = scene.add.ellipse(this.x, this.y, 18, 6, 0x000000, 0.35).setDepth(1.4);
+      this.image = scene.add
+        .sprite(this.x, this.y, VILLAGE_ASSETS.props.key, LANTERN_FRAMES[0])
+        .setOrigin(0.5, 0.95)
+        .setScale(LANTERN_SCALE)
+        .setDepth(1.5)
+        .play(LANTERN_ANIM);
     } else {
       this.image = scene.add.sprite(this.x, this.y, EVENTS[event].prop).setOrigin(0.5, 0.85).setDepth(1.5);
     }
+    if (event === 'hut') this.blockHouse(scene);
   }
+
+  /** The house stands in the way: only its door, at the foot, can be reached. */
+  private blockHouse(scene: Phaser.Scene): void {
+    const w = this.image.displayWidth;
+    const h = this.image.displayHeight * 0.85;
+    const zone = scene.add.zone(this.x, this.y - h / 2 - 8, w, h);
+    scene.physics.add.existing(zone, true);
+    this.house = zone;
+  }
+
+  /** The house's body, for the scene to collide the player with (the hut only). */
+  house: Phaser.GameObjects.Zone | null = null;
 
   /** Whether the player has come close enough; true from then on. */
   get reached(): boolean {
@@ -79,13 +121,20 @@ export class EventSystem {
     this.gone = true;
     this.stopSleeping();
     const image = this.image;
+    const shadow = this.shadow;
     this.scene.tweens.add({
-      targets: image,
+      targets: shadow ? [image, shadow] : image,
       alpha: 0,
       duration: 400,
-      onComplete: () => image.setVisible(false),
+      onComplete: () => {
+        image.setVisible(false);
+        shadow?.setVisible(false);
+      },
     });
   }
+
+  /** The shadow under the lantern, which goes with it */
+  private shadow: Phaser.GameObjects.Ellipse | null = null;
 
   /** The beast gets up (its fall played backwards); `onAwake` runs when it stands, and the sprite is removed. */
   wake(onAwake: () => void): void {
@@ -183,4 +232,10 @@ export class EventSystem {
     this.snore?.remove();
     this.snore = null;
   }
+}
+
+/** Whether the village props atlas holds this frame (it is missing e.g. in the single-file build). */
+function hasFrame(scene: Phaser.Scene, frame: string): boolean {
+  const key = VILLAGE_ASSETS.props.key;
+  return scene.textures.exists(key) && scene.textures.get(key).has(frame);
 }

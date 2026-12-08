@@ -294,9 +294,16 @@ export class LightingSystem {
   }
 
   /** Shows the torches of the grid cells in view, reusing a small pool of images. */
+  /** Torches on the ground; off where the fight goes indoors (the hut) */
+  torchesOn = true;
+
   private placeTorches(left: number, top: number): { x: number; y: number }[] {
     const cell = LIGHT.torchCell;
     const placed: { x: number; y: number }[] = [];
+    if (!this.torchesOn) {
+      for (const t of this.torches) t.setVisible(false);
+      return placed;
+    }
     const x0 = Math.floor((left - cell) / cell);
     const y0 = Math.floor((top - cell) / cell);
     const x1 = Math.floor((left + this.viewW + cell) / cell);

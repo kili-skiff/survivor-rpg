@@ -109,8 +109,10 @@ place and never two side by side), so the map stays fresh without changing the w
 Built so far:
 
 - _Forgotten lantern_ (luck): a handful of embers.
-- _Abandoned hut_ (luck or challenge): a chest, or a trap that shuts the door and sends an ambush
-  (one elite among them); beating it gives the chest.
+- _Abandoned hut_ (luck or challenge): a small stone house with a lit window. There is no card: you walk
+  in through its door and stand in a small room with walls you cannot pass, a chest by a candle in a
+  back corner. Mostly the chest simply opens; sometimes the door slams shut as you reach it and
+  enemies rise from the dark corners (one elite among them), and beating them gives the chest.
 - _Sleeping beast_ (choice, ring 3 and out): a colossus slumped in the dark, breathing slowly; the
   card opens from a few steps away. Sneak past for a few embers, or wake it: it gets up and fights as
   a much tougher elite, for a chest and many embers. Later: wild beasts or mini bosses of its own.

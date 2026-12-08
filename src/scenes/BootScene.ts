@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { loadSave, safeStorage } from '../logic/save';
-import { GROUND_TEXTURES } from '../config/ground';
+import { GROUND_TEXTURES, HUT_TEXTURES } from '../config/ground';
 import { DECOR_ATLAS, GROUND_PATCHES } from '../config/decor';
 import { LANTERN_LOOKS } from '../config/merchant';
 import { CHARACTER_SPRITES, dieAnim, SHEET, walkAnim, type Facing } from '../config/sprites';
@@ -28,6 +28,7 @@ export class BootScene extends Phaser.Scene {
     });
     // Ground tiles for fights. A biome without its tile falls back to the grey placeholder ground.
     for (const ground of Object.values(GROUND_TEXTURES)) this.load.image(ground.key, ground.path);
+    for (const t of Object.values(HUT_TEXTURES)) this.load.image(t.key, t.path);
     // Details and soft patches over the ground; fights work without them (e.g. in the single-file build).
     this.load.atlas(DECOR_ATLAS.key, DECOR_ATLAS.image, DECOR_ATLAS.data);
     this.load.image(GROUND_PATCHES.key, GROUND_PATCHES.path);
@@ -115,7 +116,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     this.makeLightTexture();
     this.makeCharacterAnims();
-    for (const ground of Object.values(GROUND_TEXTURES)) {
+    for (const ground of [...Object.values(GROUND_TEXTURES), ...Object.values(HUT_TEXTURES)]) {
       if (this.textures.exists(ground.key))
         this.textures.get(ground.key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
@@ -288,6 +289,24 @@ export class BootScene extends Phaser.Scene {
       // Base
       g.fillStyle(0x57534e).fillRect(6, 36, 22, 3);
       g.fillStyle(0x292524).fillRect(8, 39, 18, 4);
+    });
+    // The hut's inside, plain, in case its art did not load.
+    const hutFallback: [string, number, number][] = [
+      [HUT_TEXTURES.floor.key, 128, 0x3d2c1c],
+      [HUT_TEXTURES.wall.key, 64, 0x2b211b],
+      [HUT_TEXTURES.beam.key, 32, 0x2a1f17],
+    ];
+    for (const [key, size, color] of hutFallback) {
+      if (!this.textures.exists(key))
+        make(key, size, size, (g) => g.fillStyle(color).fillRect(0, 0, size, size));
+    }
+    // A candle on the hut's floor.
+    make('hut-candle', 12, 20, (g) => {
+      g.fillStyle(0x000000, 0.35).fillEllipse(6, 18, 12, 4);
+      g.fillStyle(0xe7e5e4).fillRect(3, 8, 6, 10);
+      g.fillStyle(0xa8a29e).fillRect(3, 16, 6, 2);
+      g.fillStyle(0xfbbf24).fillEllipse(6, 5, 4, 7);
+      g.fillStyle(0xfff7ed).fillEllipse(6, 6, 2, 3);
     });
     make('event-hut', 88, 80, (g) => {
       g.fillStyle(0x000000, 0.3).fillEllipse(44, 74, 80, 12);

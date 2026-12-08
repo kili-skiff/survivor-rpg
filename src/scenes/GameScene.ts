@@ -58,8 +58,9 @@ import { loadSave, recordRun, safeStorage, writeSave, type SaveData } from '../l
 import { loadSettings } from '../logic/settings';
 import type { RunOutcome } from '../logic/segment';
 import { foundPlacement, isGoalDone, type GoalState } from '../logic/goals';
-import { eventCard, type EventCard } from '../logic/events';
-import { EVENT_HEXES } from '../config/events';
+import { ambushSize, eventCard, type EventCard } from '../logic/events';
+import { ambushSpots } from '../logic/hutRoom';
+import { EVENT_HEXES, HUT_ROOM } from '../config/events';
 import {
   computePlayerStats,
   computeSkillStats,
@@ -100,6 +101,7 @@ import { LanternSystem } from '../systems/LanternSystem';
 import { LightingSystem } from '../systems/LightingSystem';
 import { WatchfireSystem } from '../systems/WatchfireSystem';
 import { EventSystem } from '../systems/EventSystem';
+import { HutInterior } from '../systems/HutInterior';
 import {
   autopilotDirection,
   devMainWeapon,
@@ -260,7 +262,9 @@ export class GameScene extends Phaser.Scene {
   /** The thing waiting on an event hex ("?", config/events.ts), or null */
   private eventSys: EventSystem | null = null;
   /** Where the event is: waiting to be reached, its card open, the beast getting up, a fight it started, or all done */
-  private eventStage: 'explore' | 'card' | 'waking' | 'fight' | 'done' = 'explore';
+  private eventStage: 'explore' | 'card' | 'waking' | 'entering' | 'inside' | 'fight' | 'done' = 'explore';
+  /** The inside of the hut once the player went in, or null */
+  private hut: HutInterior | null = null;
   /** The event's card while it is open */
   private eventCardShown: EventCard | null = null;
   /** What the event gives once its fight is won */
@@ -330,6 +334,7 @@ export class GameScene extends Phaser.Scene {
     this.endAfterMenu = false;
     this.watchfire = null;
     this.eventSys = null;
+    this.hut = null;
     this.eventStage = 'explore';
     this.eventCardShown = null;
     this.eventAfterFight = null;
@@ -505,6 +510,7 @@ export class GameScene extends Phaser.Scene {
         ...this.herbs.lights(),
         ...[this.watchfire?.light() ?? null].filter((l) => l !== null),
         ...[this.eventSys?.light() ?? null].filter((l) => l !== null),
+        ...(this.hut ? [this.hut.light()] : []),
         ...this.pickups.chests().map((c) => ({ ...c, radius: LIGHT.chestRadius, color: LIGHT.chestColor })),
       ],
       () => this.enemies.group.getChildren() as Enemy[],
@@ -708,6 +714,7 @@ export class GameScene extends Phaser.Scene {
       ? Math.atan2(v.y, v.x) + (Math.random() * 2 - 1) * EVENT_HEXES.aimJitter
       : Math.random() * Math.PI * 2;
     this.eventSys = new EventSystem(this, this.player, goal.event, angle);
+    if (this.eventSys.house) this.physics.add.collider(this.player.sprite, this.eventSys.house);
   }
 
   /**
@@ -719,14 +726,24 @@ export class GameScene extends Phaser.Scene {
     const goal = this.run.segment.goal;
     ev.update();
     if (this.eventStage === 'explore' && ev.reached && goal.kind === 'event') {
+      const card = eventCard({ id: goal.event, trap: goal.trap }, this.ring);
+      if (!card) {
+        this.enterHut();
+        return;
+      }
       this.eventStage = 'card';
-      this.eventCardShown = eventCard({ id: goal.event, trap: goal.trap }, this.ring);
+      this.eventCardShown = card;
       this.controls.reset();
       this.scene.pause();
       this.events.emit('eventcard', this.eventCardShown);
       return;
     }
+    if (this.eventStage === 'inside' && this.hut?.atChest(this.player) && goal.kind === 'event') {
+      this.reachHutChest(goal.trap);
+      return;
+    }
     if (this.eventStage === 'fight' && this.enemies.group.countActive(true) === 0) {
+      this.hut?.openChest();
       const after = this.eventAfterFight;
       this.eventAfterFight = null;
       this.finishEvent();
@@ -753,16 +770,6 @@ export class GameScene extends Phaser.Scene {
         this.showEmbers(this.gainEmbers(outcome.amount));
         this.finishEvent();
         return;
-      case 'chest':
-        this.finishEvent();
-        this.openChest(rollChest(this.run.loadout, this.ring, Math.random));
-        return;
-      case 'ambush':
-        this.eventStage = 'fight';
-        this.eventAfterFight = { chest: true, embers: 0 };
-        this.enemies.ambush(outcome.enemies, 1, runTime, this.run.time);
-        this.events.emit('eventhint', 'Ambush! Beat them all.');
-        return;
       case 'wake':
         // It gets up first; the fight starts once it stands.
         this.eventStage = 'waking';
@@ -775,6 +782,50 @@ export class GameScene extends Phaser.Scene {
         });
         return;
     }
+  }
+
+  /**
+   * The player walked up to the hut's door: a short fade, and they stand inside, the door shut behind them.
+   * The room lies far off in the same fight area (`HUT_ROOM.offset`), so everything else just goes on.
+   */
+  private enterHut(): void {
+    const ev = this.eventSys!;
+    this.eventStage = 'entering';
+    this.controls.reset();
+    const cam = this.cameras.main;
+    cam.fadeOut(HUT_ROOM.fadeMs, 0, 0, 0);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      if (this.eventStage !== 'entering' || !this.run.alive) return;
+      const hut = new HutInterior(this, ev.x + HUT_ROOM.offset, ev.y, Math.random() < 0.5 ? 'left' : 'right');
+      this.hut = hut;
+      hut.collide(this.player.sprite);
+      hut.collide(this.enemies.group);
+      this.enemies.stayPut = true;
+      this.lighting.torchesOn = false;
+      (this.player.sprite.body as Phaser.Physics.Arcade.Body).reset(hut.room.entry.x, hut.room.entry.y);
+      cam.centerOn(hut.room.entry.x, hut.room.entry.y);
+      this.eventStage = 'inside';
+      cam.fadeIn(HUT_ROOM.fadeMs, 0, 0, 0);
+    });
+  }
+
+  /** At the chest in the hut: it opens, or the door slams and they come out of the dark corners first. */
+  private reachHutChest(trap: boolean): void {
+    const hut = this.hut!;
+    if (!trap) {
+      hut.openChest();
+      this.finishEvent();
+      this.openChest(rollChest(this.run.loadout, this.ring, Math.random));
+      return;
+    }
+    this.eventStage = 'fight';
+    this.eventAfterFight = { chest: true, embers: 0 };
+    hut.slamDoor();
+    this.cameras.main.shake(220, 0.008);
+    const spots = ambushSpots(hut.room, ambushSize(this.ring), Math.random(), this.player);
+    const runTime = this.run.time + this.run.segment.difficultyOffsetSec;
+    this.enemies.ambushAt(spots, 1, runTime, this.run.time);
+    this.events.emit('eventhint', 'The door slams shut!');
   }
 
   private finishEvent(): void {

@@ -63,7 +63,7 @@ describe('event hexes', () => {
 
 describe('event cards', () => {
   it('pay embers by the ring', () => {
-    const card = eventCard({ id: 'lantern', trap: false }, 5);
+    const card = eventCard({ id: 'lantern', trap: false }, 5)!;
     expect(card.options).toHaveLength(1);
     expect(card.options[0].outcome).toEqual({
       kind: 'embers',
@@ -71,18 +71,15 @@ describe('event cards', () => {
     });
   });
 
-  it('open a chest in a hut, or spring its trap', () => {
-    expect(eventCard({ id: 'hut', trap: false }, 3).options[0].outcome).toEqual({ kind: 'chest' });
-    expect(eventCard({ id: 'hut', trap: true }, 3).options[0].outcome).toEqual({
-      kind: 'ambush',
-      enemies: ambushSize(3),
-    });
+  it('have no card for the hut, which you walk into; its ambush grows with the ring', () => {
+    expect(eventCard({ id: 'hut', trap: true }, 3)).toBeNull();
+    expect(Number.isInteger(ambushSize(4))).toBe(true);
     expect(ambushSize(100)).toBe(EVENT_RULES.hut.ambushMax);
     expect(ambushSize(4)).toBeGreaterThan(ambushSize(2));
   });
 
   it('let you sneak past the beast or wake it', () => {
-    const kinds = eventCard({ id: 'sleeper', trap: false }, 4).options.map((o) => o.outcome.kind);
+    const kinds = eventCard({ id: 'sleeper', trap: false }, 4)!.options.map((o) => o.outcome.kind);
     expect(kinds).toEqual(['embers', 'wake']);
   });
 });

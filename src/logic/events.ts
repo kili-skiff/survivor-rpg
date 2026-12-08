@@ -18,10 +18,6 @@ export interface EventRoll {
 export type EventOutcome =
   /** Embers into the stash */
   | { kind: 'embers'; amount: number }
-  /** A treasure chest opens */
-  | { kind: 'chest' }
-  /** Enemies close in (one an elite); once all are beaten, the chest */
-  | { kind: 'ambush'; enemies: number }
   /** The beast wakes as a strong elite; beaten, it leaves a chest and `embers` */
   | { kind: 'wake'; beast: EnemyId; hpMul: number; embers: number };
 
@@ -96,11 +92,11 @@ export function eventForHex(
 /** Enemies in the hut's ambush in this ring. */
 export function ambushSize(ring: number): number {
   const r = EVENT_RULES.hut;
-  return Math.min(r.ambushMax, r.ambushBase + r.ambushPerRing * Math.max(0, ring - 1));
+  return Math.min(r.ambushMax, Math.round(r.ambushBase + r.ambushPerRing * Math.max(0, ring - 1)));
 }
 
-/** The card of an event in a ring: what you find and the choices it gives. */
-export function eventCard(event: EventRoll, ring: number): EventCard {
+/** The card of an event in a ring: what you find and the choices it gives; null for the hut, which you walk into. */
+export function eventCard(event: EventRoll, ring: number): EventCard | null {
   const drop = embersPerDrop(ring);
   const title = EVENTS[event.id].name;
   switch (event.id) {
@@ -113,19 +109,8 @@ export function eventCard(event: EventRoll, ring: number): EventCard {
       };
     }
     case 'hut':
-      return event.trap
-        ? {
-            title,
-            text: 'A chest stands in the corner of the empty hut. As you step in, the door slams shut behind you. Eyes open in the dark.',
-            options: [
-              { label: 'Fight your way out', outcome: { kind: 'ambush', enemies: ambushSize(ring) } },
-            ],
-          }
-        : {
-            title,
-            text: 'An empty hut, its door hanging open. In the corner stands a chest, its lock rusted through.',
-            options: [{ label: 'Open the chest', outcome: { kind: 'chest' } }],
-          };
+      // No card: you walk into the hut (systems/HutInterior.ts).
+      return null;
     case 'sleeper': {
       const r = EVENT_RULES.sleeper;
       const sneak = drop * r.sneakEmberDrops;
