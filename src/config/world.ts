@@ -55,6 +55,11 @@ export const LIGHT = {
    * below ring 1.
    */
   edgeDiscount: [3, 2, 1] as readonly number[],
+  /**
+   * In the light, the goal and reward symbols show on the hexes at its edge at most this far from you; the
+   * ring number shows on all of them.
+   */
+  edgeIconReach: 2,
 };
 
 export const WORLD = {

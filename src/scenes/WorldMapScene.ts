@@ -3,7 +3,7 @@ import { LANTERN } from '../config/balance';
 import { FOOTSTEPS } from '../config/footsteps';
 import { LANTERN_LOOKS, lanternLook, type LanternLook } from '../config/merchant';
 import { MAP_FOG } from '../config/mapFog';
-import { BIOMES, DEEP_DARK, POIS, SEASON, WORLD } from '../config/world';
+import { BIOMES, DEEP_DARK, LIGHT, POIS, SEASON, WORLD } from '../config/world';
 import { EVENT_HEXES } from '../config/events';
 import { isEventHex } from '../logic/events';
 import { isDeepDark } from '../logic/deepDark';
@@ -33,6 +33,7 @@ import { loadSave, safeStorage, writeSave, type SaveData } from '../logic/save';
 import { lootCount, lootGained } from '../logic/expedition';
 import { goHome, homeWay, teleport, walkHome, walkInLight, walkThrough } from '../logic/journey';
 import { lightModeOn, lightReach, lightSettings, playsAsRing } from '../logic/lightLand';
+import { toRoman } from '../logic/roman';
 import { describeEarned, earnDeeds } from '../logic/deeds';
 import { hearthBonus } from '../logic/hearth';
 import { computePlayerStats, createStartLoadout } from '../logic/stats';
@@ -697,11 +698,13 @@ export class WorldMapScene extends Phaser.Scene {
       icon.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
     // Goals change with every expedition, so the symbols follow the current one. They only show next to
-    // the player, and in the light on every dark hex at its edge you can set out into.
+    // the player, and in the light on the dark hexes at its edge near you.
     const at = parseHexKey(progress.position);
     const edge = isLitLand(progress, progress.position) ? new Set(this.enterableFor(progress)) : null;
-    const nearYou = (key: string, hex: Hex) =>
-      hexDistance(at, hex) <= GOALS.iconReach || (edge !== null && edge.has(key));
+    const nearYou = (key: string, hex: Hex) => {
+      const d = hexDistance(at, hex);
+      return d <= GOALS.iconReach || (edge !== null && edge.has(key) && d <= LIGHT.edgeIconReach);
+    };
     for (const { hex, goal: icon } of this.views.values()) {
       if (!icon) continue;
       const near = nearYou(hex.key, hex.hex);
@@ -745,8 +748,8 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   /**
-   * Lit land (prototype): on every hex next to you that you can enter, the ring its fight plays as (easier
-   * right past the edge of the light), so the danger shows without counting rings from the village.
+   * Lit land (prototype): on every hex you can enter, the ring its fight plays as in Roman numerals at the
+   * bottom (easier right past the edge of the light), so the danger shows without counting rings.
    */
   private drawDanger(progress: WorldProgress): void {
     let used = 0;
@@ -758,9 +761,9 @@ export class WorldMapScene extends Phaser.Scene {
         if (used >= this.dangerLabels.length) this.dangerLabels.push(this.makeDangerLabel());
         const p = hexToPixelFlat(h.hex, this.hexSize);
         this.dangerLabels[used++]
-          .setText(String(playsAsRing(h.ring, cleared)))
-          .setFontSize(Math.round(17 * this.u))
-          .setPosition(p.x - this.hexSize * 0.42, p.y + this.hexSize * 0.4)
+          .setText(toRoman(playsAsRing(h.ring, cleared)))
+          .setFontSize(Math.round(16 * this.u))
+          .setPosition(p.x, p.y + this.hexSize * 0.42)
           .setVisible(true);
       }
     }

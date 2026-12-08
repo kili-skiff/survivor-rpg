@@ -155,7 +155,8 @@ before it is built, and a playtest closes it. The milestones below them are the 
       right past the edge play easier (`edgeRing`, `playsAsRing`), growing to the real ring with every step into
       the dark; gaps of up to `LIGHT.bridge` hexes between two lights close along the straight way
       across (lights that already touch gain nothing); a watchfire lights one ring around it (`LIGHT.fireRadius`); the hexes you can enter show the
-      ring they play as, and the village has a warm ring on the map; from anywhere in the light you jump to any
+      ring they play as in Roman numerals at the bottom, with goal and reward symbols only within
+      `LIGHT.edgeIconReach` of you, and the village has a warm ring on the map; from anywhere in the light you jump to any
       lit hex or straight into any dark hex at its edge (`launchHexFor`), and lit land with its edge is always
       shown on the map (`litLandAndEdge`); a dark pocket cut off from the outer dark (at most `LIGHT.pocketMax`
       hexes, walled in by light) stays lit for good once you have cleared it (`inDarkPocket`, `inYourLand`); the village lights only
