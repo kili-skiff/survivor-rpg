@@ -762,8 +762,8 @@ export class WorldMapScene extends Phaser.Scene {
         const p = hexToPixelFlat(h.hex, this.hexSize);
         this.dangerLabels[used++]
           .setText(toRoman(playsAsRing(h.ring, cleared)))
-          .setFontSize(Math.round(16 * this.u))
-          .setPosition(p.x, p.y + this.hexSize * 0.42)
+          .setFontSize(Math.round(12 * this.u))
+          .setPosition(p.x, p.y + this.hexSize * 0.5)
           .setVisible(true);
       }
     }
@@ -800,7 +800,7 @@ export class WorldMapScene extends Phaser.Scene {
         fontStyle: 'bold',
         color: '#fde68a',
         stroke: '#000000',
-        strokeThickness: 4,
+        strokeThickness: 3,
       })
       .setOrigin(0.5)
       // Above the fog, so the number reads even where the night drifts over the hex.
