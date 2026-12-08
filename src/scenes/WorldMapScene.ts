@@ -1260,7 +1260,11 @@ export class WorldMapScene extends Phaser.Scene {
     };
     const on = lightModeOn();
     const buttons: { label: string; active: boolean; run: () => void }[] = [
-      { label: on ? 'DEV  light on' : 'DEV  light off', active: on, run: toggleLightDev },
+      {
+        label: on ? `DEV  light, village r${lightSettings().villageRadius}` : 'DEV  light off',
+        active: on,
+        run: toggleLightDev,
+      },
     ];
     if (on) {
       buttons.push(

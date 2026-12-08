@@ -1,5 +1,5 @@
 // Dev: the lit land prototype (docs/beta.md, B1, `logic/lightLand.ts`): turns it on and off and tries other
-// values for a watchfire's light and the easier fights at the edge, without a rebuild. Kept per device under
+// values for the village's and a watchfire's light and the easier fights at the edge, without a rebuild. Kept per device under
 // its own key, not in the save. Every call from a scene is marked `// DEV:`.
 
 import { LIGHT } from '../config/world';
@@ -16,8 +16,12 @@ export const BRIDGES = [0, 1, 2, 3] as const;
 /** Largest dark pocket that stays lit once cleared; 0 = off. */
 export const POCKETS = [0, 12] as const;
 
+/** Village light radii the light switch cycles through while on. */
+export const VILLAGE_RADII = [0, 1] as const;
+
 interface Stored {
   on: boolean;
+  village: number;
   fireRadius: number;
   edge: number;
   bridge: number;
@@ -39,6 +43,7 @@ export function edgeStart(): number {
 function apply(stored: Stored): void {
   setLightMode(stored.on);
   tuneLight({
+    villageRadius: stored.village,
     fireRadius: stored.fireRadius,
     bridge: stored.bridge,
     pocketMax: stored.pockets,
@@ -49,6 +54,7 @@ function apply(stored: Stored): void {
 function current(): Stored {
   return {
     on: lightModeOn(),
+    village: lightSettings().villageRadius,
     fireRadius: lightSettings().fireRadius,
     edge: edgeStart(),
     bridge: lightSettings().bridge,
@@ -74,6 +80,7 @@ export function loadLightDev(): void {
     const d = JSON.parse(raw) as Partial<Stored>;
     apply({
       on: d.on === true,
+      village: typeof d.village === 'number' ? d.village : LIGHT.villageRadius,
       fireRadius: typeof d.fireRadius === 'number' ? d.fireRadius : LIGHT.fireRadius,
       edge: typeof d.edge === 'number' ? d.edge : (LIGHT.edgeDiscount[0] ?? 0),
       bridge: typeof d.bridge === 'number' ? d.bridge : LIGHT.bridge,
@@ -84,8 +91,16 @@ export function loadLightDev(): void {
   }
 }
 
+/** Cycles off, on with the village lighting r0, on with r1, off again. */
 export function toggleLightDev(): void {
-  store({ ...current(), on: !lightModeOn() });
+  const now = current();
+  if (!now.on) {
+    store({ ...now, on: true, village: VILLAGE_RADII[0] });
+    return;
+  }
+  const at = VILLAGE_RADII.indexOf(now.village as (typeof VILLAGE_RADII)[number]);
+  if (at >= 0 && at < VILLAGE_RADII.length - 1) store({ ...now, village: VILLAGE_RADII[at + 1] });
+  else store({ ...now, on: false });
 }
 
 export function cycleFireRadiusDev(): void {

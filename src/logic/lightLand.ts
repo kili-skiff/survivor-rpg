@@ -67,11 +67,12 @@ export function playsAsRing(ring: number, clearedSoFar: number): number {
 
 /**
  * The ring a fight plays as: `depth` is the step into the dark on this expedition (1 for the first dark
- * hex). Easier right past the edge, the real ring from the end of `edgeDiscount` on, never below 1.
+ * hex). Easier right past the edge, the real ring from the end of `edgeDiscount` on. Never easier than
+ * `depth` (so setting out from the village plays rings 1, 2, 3 as before) and never harder than `ring`.
  */
 export function edgeRing(ring: number, depth: number, discount = settings.edgeDiscount): number {
   const off = depth >= 1 ? (discount[depth - 1] ?? 0) : 0;
-  return Math.max(1, ring - off);
+  return Math.min(ring, Math.max(1, depth, ring - off));
 }
 
 /**

@@ -28,11 +28,14 @@ export const PATH = {
  * Pushing back the dark (docs/beta.md, B1), a prototype behind a dev switch for now (`dev/devLight.ts`):
  * the village and every lit watchfire light the land around them; lit land has no fights, you walk through
  * it freely and set out from its edge. Fights right past the edge are easier and grow to the hex's real
- * ring with every step into the dark.
+ * ring with every step into the dark, never easier than the number of steps taken.
  */
 export const LIGHT = {
-  /** Hexes within this distance of the village are lit */
-  villageRadius: 1,
+  /**
+   * Hexes within this distance of the village are lit. 0: only the village itself, so a new game starts
+   * with fights in ring 1 as before and lit land comes from the first watchfire.
+   */
+  villageRadius: 0,
   /** Hexes within this distance of a lit watchfire are lit */
   fireRadius: 2,
   /**

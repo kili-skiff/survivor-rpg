@@ -30,9 +30,10 @@ its order; what it parks waits until after the beta.
   saves a measurement with its build, "copy" copies all of them as text; dummies have a normal enemy's health
   and fill up instead of dying; `dev/arenaLogic.ts`); "reveal" (fog off on screen only), "light fires" (lights every watchfire, or puts them all out) and
   "jump here" and "sideways 0-3" (how many sideways steps per ring the path rule allows, `dev/devPath.ts`) on the map,
-  and below the header the lit land prototype (`dev/devLight.ts`, `logic/lightLand.ts`): "light on/off", "fire r1-3"
+  and below the header the lit land prototype (`dev/devLight.ts`, `logic/lightLand.ts`): "light" (cycles off, on with the village
+  lighting only itself "village r0", on with ring 1 lit too "village r1"), "fire r1-3"
   (a lit watchfire's light radius), "edge -0 to -4" (how many rings easier the first dark hex plays; each
-  later step one ring less), "bridge 0-3" (gaps between two lights that close) and "pockets on/off" (dark pockets
+  later step one ring less; never easier than the steps taken), "bridge 0-3" (gaps between two lights that close) and "pockets on/off" (dark pockets
   in your land stay lit once cleared), kept per device; in a fight a foldable "DEV" panel (its header shows the frame rate and enemies and names the active
   modes; tapped, it shows the details and the buttons in short groups; it hides while a menu is open) with
   "clear" (wins the fight), "god" (no damage, much stronger, whole screen lit), "elite" (spawns one) and
@@ -156,7 +157,9 @@ before it is built, and a playtest closes it. The milestones below them are the 
       ring they play as, and the village has a warm ring on the map; from anywhere in the light you jump to any
       lit hex or straight into any dark hex at its edge (`launchHexFor`), and lit land with its edge is always
       shown on the map (`litLandAndEdge`); a dark pocket cut off from the outer dark (at most `LIGHT.pocketMax`
-      hexes, walled in by light) stays lit for good once you have cleared it (`inDarkPocket`, `inYourLand`)
+      hexes, walled in by light) stays lit for good once you have cleared it (`inDarkPocket`, `inYourLand`); the village lights only
+      itself (`LIGHT.villageRadius` 0), so a new game starts with fights in ring 1, and a fight is never easier
+      than the steps taken into the dark
 - [ ] B2, Hearts, bosses and enemies: a Heart of the Night with its grounds and a boss per near biome region,
       a new main weapon from every boss, the blacksmith freed by the first boss, elites with a mechanic,
       one or two new enemy types per beta biome

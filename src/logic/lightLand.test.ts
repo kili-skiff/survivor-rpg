@@ -63,6 +63,17 @@ describe('edgeRing', () => {
   it('never goes below ring 1', () => {
     expect(edgeRing(2, 1, [3])).toBe(1);
   });
+
+  it('is never easier than the steps taken, so the rings from the village play as before', () => {
+    const discount = [3, 2, 1];
+    expect(edgeRing(1, 1, discount)).toBe(1);
+    expect(edgeRing(2, 2, discount)).toBe(2);
+    expect(edgeRing(3, 3, discount)).toBe(3);
+  });
+
+  it('is never harder than the real ring', () => {
+    expect(edgeRing(2, 4, [3, 2, 1])).toBe(2);
+  });
 });
 
 describe('dark pockets', () => {
