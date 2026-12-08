@@ -56,8 +56,8 @@ export const LIGHT = {
    */
   edgeDiscount: [3, 2, 1] as readonly number[],
   /**
-   * In the light, the goal and reward symbols show only on this many dark hexes at its edge, the nearest
-   * to you; the ring number shows on all of them.
+   * In the light, the goal and reward symbols show on the dark hexes next to you; with none next to you,
+   * on this many at its edge, the nearest. The ring number shows on all of them.
    */
   edgeIconCount: 2,
 };

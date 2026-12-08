@@ -704,7 +704,7 @@ export class WorldMapScene extends Phaser.Scene {
       icon.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
     // Goals change with every expedition, so the symbols follow the current one. They only show next to
-    // the player; in the light only on the few dark hexes at its edge nearest to you.
+    // the player; in the light, with no dark hex next to you, on the few at its edge nearest to you.
     const at = parseHexKey(progress.position);
     const nearest = isLitLand(progress, progress.position) ? this.nearestEdge(progress, at) : null;
     const nearYou = (key: string, hex: Hex) =>
@@ -797,14 +797,17 @@ export class WorldMapScene extends Phaser.Scene {
     return keys;
   }
 
-  /** The `LIGHT.edgeIconCount` dark hexes you can set out into that lie nearest to you. */
+  /**
+   * The dark hexes at the light's edge that get goal and reward symbols: all of them next to you, or, with
+   * none next to you, the `LIGHT.edgeIconCount` nearest.
+   */
   private nearestEdge(progress: WorldProgress, at: Hex): Set<string> {
-    const keys = this.enterableFor(progress)
+    const byDistance = this.enterableFor(progress)
       .map((key) => ({ key, d: hexDistance(at, parseHexKey(key)) }))
-      .sort((a, b) => a.d - b.d || (a.key < b.key ? -1 : 1))
-      .slice(0, LIGHT.edgeIconCount)
-      .map((e) => e.key);
-    return new Set(keys);
+      .sort((a, b) => a.d - b.d || (a.key < b.key ? -1 : 1));
+    const next = byDistance.filter((e) => e.d <= GOALS.iconReach);
+    const keys = next.length > 0 ? next : byDistance.slice(0, LIGHT.edgeIconCount);
+    return new Set(keys.map((e) => e.key));
   }
 
   private makeDangerLabel(): Phaser.GameObjects.Text {
