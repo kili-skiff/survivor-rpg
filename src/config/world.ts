@@ -56,10 +56,10 @@ export const LIGHT = {
    */
   edgeDiscount: [3, 2, 1] as readonly number[],
   /**
-   * In the light, the goal and reward symbols show on the hexes at its edge at most this far from you; the
-   * ring number shows on all of them.
+   * In the light, the goal and reward symbols show only on this many dark hexes at its edge, the nearest
+   * to you; the ring number shows on all of them.
    */
-  edgeIconReach: 2,
+  edgeIconCount: 2,
 };
 
 export const WORLD = {

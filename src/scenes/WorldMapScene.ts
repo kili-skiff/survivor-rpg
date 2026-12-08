@@ -87,6 +87,8 @@ import type { VillageSceneData } from './VillageScene';
 
 /** Lit land (prototype) on the map: warm, like the light of the fires. */
 const LIT_LAND_TINT = 0xffdca8;
+/** With lit land on, the dark hexes you can see are cold and dim, so the edge of your light stands out. */
+const DARK_LAND_TINT = 0x7880b0;
 const FOG_FILL = 0x17141f;
 const FOG_EDGE = 0x2b2638;
 const VILLAGE_FILL = 0x8a6a2a;
@@ -645,7 +647,9 @@ export class WorldMapScene extends Phaser.Scene {
           ? LIT_LAND_TINT
           : isDeepDark(hex.ring)
             ? DEEP_DARK.mapTint
-            : 0xffffff;
+            : lightModeOn()
+              ? DARK_LAND_TINT
+              : 0xffffff;
         image.setTint(mixColor(MAP_FOG.dim.tint, full, this.lightOf(hex.key)));
       }
     }
@@ -698,13 +702,11 @@ export class WorldMapScene extends Phaser.Scene {
       icon.setAlpha(Phaser.Math.Linear(MAP_FOG.dim.symbolAlpha, 1, this.lightOf(hex.key)));
     }
     // Goals change with every expedition, so the symbols follow the current one. They only show next to
-    // the player, and in the light on the dark hexes at its edge near you.
+    // the player; in the light only on the few dark hexes at its edge nearest to you.
     const at = parseHexKey(progress.position);
-    const edge = isLitLand(progress, progress.position) ? new Set(this.enterableFor(progress)) : null;
-    const nearYou = (key: string, hex: Hex) => {
-      const d = hexDistance(at, hex);
-      return d <= GOALS.iconReach || (edge !== null && edge.has(key) && d <= LIGHT.edgeIconReach);
-    };
+    const nearest = isLitLand(progress, progress.position) ? this.nearestEdge(progress, at) : null;
+    const nearYou = (key: string, hex: Hex) =>
+      nearest ? nearest.has(key) : hexDistance(at, hex) <= GOALS.iconReach;
     for (const { hex, goal: icon } of this.views.values()) {
       if (!icon) continue;
       const near = nearYou(hex.key, hex.hex);
@@ -791,6 +793,16 @@ export class WorldMapScene extends Phaser.Scene {
     const keys = [...candidates].filter((k) => this.canEnter(parseHexKey(k)));
     this.enterable = { progress, stamp, keys };
     return keys;
+  }
+
+  /** The `LIGHT.edgeIconCount` dark hexes you can set out into that lie nearest to you. */
+  private nearestEdge(progress: WorldProgress, at: Hex): Set<string> {
+    const keys = this.enterableFor(progress)
+      .map((key) => ({ key, d: hexDistance(at, parseHexKey(key)) }))
+      .sort((a, b) => a.d - b.d || (a.key < b.key ? -1 : 1))
+      .slice(0, LIGHT.edgeIconCount)
+      .map((e) => e.key);
+    return new Set(keys);
   }
 
   private makeDangerLabel(): Phaser.GameObjects.Text {
