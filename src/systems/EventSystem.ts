@@ -16,7 +16,7 @@ const WAKE_MS = 600;
 /** The lantern from the village props: three frames of a flickering flame */
 const LANTERN_FRAMES = ['lantern-0', 'lantern-1', 'lantern-2'];
 const LANTERN_ANIM = 'event-lantern-flicker';
-const LANTERN_SCALE = 1.4;
+const LANTERN_SCALE = 1;
 
 interface Target {
   x: number;

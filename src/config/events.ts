@@ -32,7 +32,7 @@ export const EVENTS: Record<EventId, EventDef> = {
     prop: 'event-lantern',
     reach: 55,
     // Still burning, warm and flickering
-    glow: { radius: 50, color: 0xffb347, strength: 0.24, dx: 0, up: 20 },
+    glow: { radius: 50, color: 0xffb347, strength: 0.24, dx: 0, up: 15 },
   },
   hut: {
     id: 'hut',
