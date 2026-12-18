@@ -710,7 +710,13 @@ export class WorldMapScene extends Phaser.Scene {
       const shown = near && this.isVisible(hex.key) && this.canEnter(hex.hex);
       icon.setVisible(shown);
       if (shown) {
-        const goal = segmentForHex(hex, progress.expeditions, isLit(progress, hex.key), this.world).goal;
+        const goal = segmentForHex(
+          hex,
+          progress.expeditions,
+          isLit(progress, hex.key),
+          this.world,
+          this.playsAs(hex.ring),
+        ).goal;
         icon.setTexture(GOALS.icons[goal.kind]);
         // An event hex shows its "?" in the middle instead.
         if (goal.kind === 'event') icon.setVisible(false);
@@ -803,9 +809,14 @@ export class WorldMapScene extends Phaser.Scene {
     return t;
   }
 
+  /** The ring a fight in a hex of this ring plays as from here (lit land prototype; the ring itself otherwise). */
+  private playsAs(ring: number): number {
+    return playsAsRing(ring, this.save.world.expedition?.cleared.length ?? 0);
+  }
+
   /** The ring of a hex for the info panel, and with lit land how hard its fight plays from here. */
   private dangerText(ring: number): string {
-    const plays = playsAsRing(ring, this.save.world.expedition?.cleared.length ?? 0);
+    const plays = this.playsAs(ring);
     return plays === ring ? ringLabel(ring) : `${ringLabel(ring)}, plays as ring ${plays}`;
   }
 
@@ -1518,7 +1529,13 @@ export class WorldMapScene extends Phaser.Scene {
             : 'No sideways steps left in this ring: go further out.',
       };
     }
-    const seg = segmentForHex(h, progress.expeditions, isLit(progress, key), this.world);
+    const seg = segmentForHex(
+      h,
+      progress.expeditions,
+      isLit(progress, key),
+      this.world,
+      this.playsAs(h.ring),
+    );
     if (seg.goal.kind === 'event') {
       // What waits there stays a secret until you go in.
       const note = here

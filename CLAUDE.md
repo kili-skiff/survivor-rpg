@@ -154,7 +154,7 @@ before it is built, and a playtest closes it. The milestones below them are the 
       a dev switch (built): the village and lit watchfires light the land around them (`LIGHT` in
       `config/world.ts`), lit land is walked through without a fight and tinted warm, a dark hex next to you at its
       edge sets out (fights are only ever next to you), walking back into the light ends the expedition, going home is free in the light, and fights
-      right past the edge play easier (`edgeRing`, `playsAsRing`), growing to the real ring with every step into
+      right past the edge play easier (`edgeRing`, `playsAsRing`; enemies, length, goal size and herbs alike), growing to the real ring with every step into
       the dark; gaps of up to `LIGHT.bridge` hexes between two lights close along the straight way
       across (lights that already touch gain nothing); a watchfire lights one ring around it (`LIGHT.fireRadius`); the hexes you can enter show the
       ring they play as in Roman numerals at the bottom, dark land cold and dim beside the warm lit land, and
