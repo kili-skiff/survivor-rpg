@@ -14,6 +14,7 @@ import {
   pixelToHex,
   pixelToHexFlat,
 } from './hex';
+import { huntKills } from './goals';
 import { createRng, hash32, seedFromString } from './rng';
 import { emptySave, migrate } from './save';
 import {
@@ -293,6 +294,26 @@ describe('world generation', () => {
     expect(far.durationSec).toBeGreaterThan(near.durationSec);
     expect(far.difficultyOffsetSec).toBeGreaterThan(near.difficultyOffsetSec);
     expect(far.durationSec).toBeLessThanOrEqual(WORLD.maxDurationSec);
+  });
+
+  it('plays a far hex as an easier ring: length, start difficulty, goal size and herbs', () => {
+    const world = generateWorld(SEASON.seed, SEASON.generatorVersion, 8);
+    const hexes = [...allHexes(world)];
+    const far = hexes.find((h) => h.ring === 5 && h.herbs && !h.poi)!;
+    const real2 = hexes.find((h) => h.ring === 2 && !h.poi)!;
+    const eased = segmentForHex(far, 0, false, undefined, 2);
+    const own = segmentForHex(real2, 0);
+    expect(eased.durationSec).toBe(own.durationSec);
+    expect(eased.difficultyOffsetSec).toBe(own.difficultyOffsetSec);
+    expect(eased.herbs).toEqual({ biome: far.biome, ring: 2 });
+    // Which goal the hex holds stays its own; only its size follows the ring it plays as.
+    const plain = segmentForHex(far, 0);
+    expect(eased.goal.kind).toBe(plain.goal.kind);
+    if (eased.goal.kind === 'survive') expect(eased.goal.durationSec).toBe(own.durationSec);
+    if (eased.goal.kind === 'hunt') expect(eased.goal.kills).toBe(huntKills(2));
+    expect(eased.reward).toBe(plain.reward);
+    // Without an easier ring nothing changes.
+    expect(segmentForHex(far, 0, false, undefined, far.ring)).toEqual(plain);
   });
 });
 

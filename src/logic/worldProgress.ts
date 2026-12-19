@@ -1,6 +1,7 @@
 import { normalizePath, parseExpedition, type Expedition } from './expedition';
 import { areNeighbors, hexKey, hexNeighbors, ORIGIN, parseHexKey, type Hex } from './hex';
 import type { RunOutcome } from './segment';
+import { inYourLand } from './lightLand';
 import { classifyStep, ringOfKey, sidewaysLimit, stepAllowed } from './pathRule';
 import type { World } from './worldgen';
 
@@ -66,6 +67,11 @@ export function isAtHome(progress: WorldProgress): boolean {
   return progress.position === hexKey(ORIGIN);
 }
 
+/** Lit land (prototype, `logic/lightLand.ts`): no fights, walked through freely. False while it is off. */
+export function isLitLand(progress: WorldProgress, key: string): boolean {
+  return inYourLand(progress.litWatchfires, progress.cleared, key);
+}
+
 /**
  * What happens when the player taps a hex:
  * - the village next to you is walked into without a fight (going home),
@@ -85,8 +91,12 @@ export function travelKind(
   // The tower's gate is sealed for now: it can be seen and reached, but not entered.
   if (!info || key === progress.position || info.poi === 'tower') return 'blocked';
   const from = parseHexKey(progress.position);
+  const inLight = isLitLand(progress, progress.position);
   if (areNeighbors(from, target)) {
     if (info.poi === 'village') return 'walk';
+    // Lit land is walked through; from it any dark neighbour can be entered: you set out from its edge.
+    if (isLitLand(progress, key)) return 'walk';
+    if (inLight) return 'fight';
     if (isUsedUp(progress, key)) return 'blocked';
     const step = classifyStep(
       ringOfKey(progress.position),
@@ -96,8 +106,10 @@ export function travelKind(
     );
     return stepAllowed(step) ? 'fight' : 'blocked';
   }
-  if (isAtHome(progress) && isLit(progress, key)) return 'teleport';
-  if (info.poi === 'village' && isLit(progress, progress.position)) return 'teleport';
+  if ((isAtHome(progress) || inLight) && isLit(progress, key)) return 'teleport';
+  if (info.poi === 'village' && (isLit(progress, progress.position) || inLight)) return 'teleport';
+  // From anywhere in the light: jump to any lit hex. Fights are only ever next to you.
+  if (inLight && isLitLand(progress, key)) return 'walk';
   return 'blocked';
 }
 
@@ -130,7 +142,7 @@ export function blockedBecause(
  * gate). Going home is then free, so nobody gets stuck.
  */
 export function isDeadEnd(world: World, progress: WorldProgress, sideways = sidewaysLimit()): boolean {
-  if (isAtHome(progress)) return false;
+  if (isAtHome(progress) || isLitLand(progress, progress.position)) return false;
   return !hexNeighbors(parseHexKey(progress.position)).some(
     (n) => travelKind(world, progress, n, sideways) === 'fight',
   );
@@ -172,7 +184,12 @@ export function applyFightResult(progress: WorldProgress, target: Hex, outcome: 
  */
 export function homeIsFree(progress: WorldProgress): boolean {
   const pos = parseHexKey(progress.position);
-  return isAtHome(progress) || areNeighbors(pos, ORIGIN) || isLit(progress, progress.position);
+  return (
+    isAtHome(progress) ||
+    areNeighbors(pos, ORIGIN) ||
+    isLit(progress, progress.position) ||
+    isLitLand(progress, progress.position)
+  );
 }
 
 /** Validates loaded data; returns null when it is unusable. */

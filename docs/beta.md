@@ -47,7 +47,7 @@ The world is dark; the village is a small island of light. Every watchfire you l
 
 ### Rules
 
-1. **The light.** The village lights the hexes around it. A lit watchfire lights its own hex and one ring
+1. **The light.** The village lights only itself, so a new game starts with fights in ring 1. A lit watchfire lights its own hex and one ring
    around it (`radius 1`, to tune).
 2. **Lights connect.** When two lit areas touch or are close (a gap of one hex, to tune), the gap fills and
    they become one patch of light. A watchfire lit far out shines alone until the gap to your land is closed.

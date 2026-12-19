@@ -1,3 +1,5 @@
+import { loadLightDev } from '../dev/devLight'; // DEV:
+import { playsAsRing } from '../logic/lightLand';
 import * as Phaser from 'phaser';
 import { BALANCE, BOONS, CHEST, ELITE, FEATHER_FLIGHT, LIGHT } from '../config/balance';
 import { DEATH } from '../config/death';
@@ -312,6 +314,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    loadLightDev(); // DEV: the lit land prototype
     // Scene instances are reused on restart(); systems are rebuilt, plain fields reset here.
     this.weapons = new Map();
     this.weaponStats = {};
@@ -387,10 +390,12 @@ export class GameScene extends Phaser.Scene {
     const saved = loadSave(safeStorage());
     const hexInfo = this.hexKey ? seasonWorld().hexes.get(this.hexKey) : undefined;
     const fireLit = this.hexKey !== null && saved.world.litWatchfires.includes(this.hexKey);
+    // Lit land (prototype): right past the edge of the light a fight plays easier, growing to the real ring
+    // with every step into the dark on this expedition. Enemies, length, goal and herbs all follow it.
+    this.ring = hexInfo ? playsAsRing(hexInfo.ring, saved.world.expedition?.cleared.length ?? 0) : 1;
     let segment = hexInfo
-      ? segmentForHex(hexInfo, saved.world.expeditions, fireLit, seasonWorld())
+      ? segmentForHex(hexInfo, saved.world.expeditions, fireLit, seasonWorld(), this.ring)
       : DEFAULT_SEGMENT;
-    this.ring = hexInfo?.ring ?? 1;
     // DEV: the test arena: no goal that ends it, its own ring, every bit of damage measured.
     this.devArena = this.devArenaOn ? newArenaState() : null;
     if (this.devArena) {

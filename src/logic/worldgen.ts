@@ -429,10 +429,16 @@ export function segmentForHex(
   fireLit = false,
   /** The world the hex belongs to: only with it can a hex hold an event (that looks at its neighbours) */
   world?: World,
+  /**
+   * The ring the fight plays as (lit land prototype, `playsAsRing`): sets the length, the start difficulty,
+   * the size of the goal and the herbs. Which goal, reward and event the hex holds stay the hex's own.
+   */
+  playsAs = h.ring,
 ): SegmentDef {
   const biome = BIOMES[h.biome];
   const event = world ? eventForHex(world, h, expedition, SEASON.seed) : null;
-  const steps = Math.max(0, h.ring - 1);
+  const plays = playsAs === h.ring ? h : { ...h, ring: playsAs };
+  const steps = Math.max(0, plays.ring - 1);
   const durationSec = Math.min(
     WORLD.maxDurationSec,
     WORLD.baseDurationSec + steps * WORLD.durationPerRingSec,
@@ -443,14 +449,14 @@ export function segmentForHex(
     // An event hex is quiet: no goal to fight for and no reward beyond what waits there.
     goal: event
       ? { kind: 'event', event: event.id, trap: event.trap }
-      : goalForHex(h, durationSec, expedition, SEASON.seed, fireLit),
+      : goalForHex(plays, durationSec, expedition, SEASON.seed, fireLit),
     reward: event ? null : rewardForHex(h, expedition, SEASON.seed),
     durationSec,
     warningSec: WORLD.warningSec,
     difficultyOffsetSec: steps * WORLD.difficultyOffsetPerRingSec,
     groundTint: biome.groundTint,
     biome: h.biome,
-    herbs: h.herbs && !event ? { biome: h.biome, ring: h.ring } : null,
+    herbs: h.herbs && !event ? { biome: h.biome, ring: plays.ring } : null,
   };
 }
 
