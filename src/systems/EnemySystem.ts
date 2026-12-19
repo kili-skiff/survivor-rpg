@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { BALANCE, CHARGE_COOLDOWN_MS, ELITE, MAX_CHARGERS_AT_ONCE } from '../config/balance';
+import { BALANCE, CHARGE_COOLDOWN_MS, ELITE, FLOCK, MAX_CHARGERS_AT_ONCE } from '../config/balance';
 import { COLORS } from '../ui/theme';
 import { eliteChance, ringModifiers, type RingModifiers } from '../logic/difficulty';
 import { ENEMIES } from '../config/enemies';
@@ -34,6 +34,16 @@ import {
 } from '../logic/director';
 import { enemyHpMultiplier, maxEnemies, pickEnemy, spawnRate } from '../logic/spawning';
 import { Swarm, VelocityEstimator } from '../logic/swarm';
+import {
+  formationSlot,
+  memberVelocity,
+  newFlock,
+  slotPosition,
+  flockGone,
+  stepFlock,
+  streamFlockSize,
+  type Flock,
+} from '../logic/flock';
 import { BurstFx } from './BurstFx';
 import type { DamageNumbers } from './DamageNumbers';
 
@@ -82,6 +92,15 @@ export class EnemySystem {
   private readonly corpses: Phaser.GameObjects.Group;
   /** The rings of bursts around hit enemies */
   private readonly bursts: BurstFx;
+  /** Bat flocks (logic/flock.ts); a free place is null. An enemy knows its flock by its index here. */
+  private readonly flocks: (Flock | null)[] = Array.from({ length: FLOCK.maxFlocks }, () => null);
+  /**
+   * Enemies the stream still owes back: a bat from the stream brings its whole small flock at once, and the
+   * next places of the stream are skipped until that is paid back, so flocks do not swell the horde.
+   */
+  private flockDebt = 0;
+  /** Living members per flock, counted every frame */
+  private readonly flockCounts: number[] = Array.from({ length: FLOCK.maxFlocks }, () => 0);
   /** Game time (ms) of the last update, for the push that slows down; -1 before the first */
   private lastUpdateMs = -1;
 
@@ -297,6 +316,19 @@ export class EnemySystem {
     });
     const dist = this.viewDiag / 2 + 40;
     for (const order of step.orders) {
+      if (order.pattern === 'flock') {
+        // A big flock of bats from one side, just outside the view.
+        const a = order.angle;
+        const d = edgeDistance(a, this.viewW / 2, this.viewH / 2, DIRECTOR.spawnMargin) + 30;
+        this.spawnFlock(
+          this.target.x + Math.cos(a) * d,
+          this.target.y + Math.sin(a) * d,
+          order.count,
+          runTime,
+          fightTime,
+        );
+        continue;
+      }
       forEachSpawnPoint(
         order,
         this.target.x,
@@ -312,9 +344,61 @@ export class EnemySystem {
     if (step.announce) this.onAnnounce(step.announce);
   }
 
-  /** One enemy of a type that fits the fight time and ring, normal or elite. */
+  /**
+   * One enemy of a type that fits the fight time and ring, normal or elite. A bat brings a few more with it:
+   * a small flock.
+   */
   private spawnAt(x: number, y: number, runTime: number, fightTime: number): void {
-    this.spawnOne(x, y, runTime, fightTime, Math.random() < this.elites);
+    if (this.flockDebt > 0) {
+      this.flockDebt -= 1;
+      return;
+    }
+    const def = pickEnemy(runTime, ENEMY_LIST, Math.random, this.ringNumber);
+    if (def.flocks) {
+      // Enough flocks in the air: this place stays empty.
+      if (!this.flocks.includes(null)) return;
+      const size = streamFlockSize(Math.random);
+      this.flockDebt += size - 1;
+      this.spawnFlock(x, y, size, runTime, fightTime, def.id);
+      return;
+    }
+    this.spawnOne(x, y, runTime, fightTime, Math.random() < this.elites, 1, def.id);
+  }
+
+  /**
+   * A flock of `count` bats (or of the type `kind`) around (x, y), heading for the player. The first may be an
+   * elite. When every flock place is taken, they come as single bats.
+   */
+  private spawnFlock(
+    x: number,
+    y: number,
+    count: number,
+    runTime: number,
+    fightTime: number,
+    kind: EnemyId = 'bat',
+  ): void {
+    const id = this.flocks.indexOf(null);
+    const flock = id >= 0 ? newFlock(x, y, this.target.x, this.target.y, Math.random) : null;
+    if (flock) this.flocks[id] = flock;
+    for (let i = 0; i < count; i++) {
+      const slot = formationSlot(Math.random);
+      const at = flock
+        ? slotPosition(flock, slot)
+        : { x: x + (Math.random() - 0.5) * 60, y: y + (Math.random() - 0.5) * 60 };
+      const e = this.spawnOne(
+        at.x,
+        at.y,
+        runTime,
+        fightTime,
+        i === 0 && Math.random() < this.elites,
+        1,
+        kind,
+      );
+      if (!e || !flock) continue;
+      e.flockId = id;
+      e.flockSlot.along = slot.along;
+      e.flockSlot.side = slot.side;
+    }
   }
 
   /**
@@ -329,13 +413,14 @@ export class EnemySystem {
     elite: boolean,
     eliteHpMul = 1,
     kind?: EnemyId,
-  ): void {
+  ): Enemy | null {
     const def = kind ? ENEMIES[kind] : pickEnemy(runTime, ENEMY_LIST, Math.random, this.ringNumber);
     const e = this.group.get(x, y, def.texture) as Enemy | null;
-    if (!e) return;
+    if (!e) return null;
     const hp = enemyHpMultiplier(fightTime) * this.ring.hp * (elite ? ELITE.hp * eliteHpMul : 1) * this.hpMul;
     e.spawn(def, x, y, hp, this.ring.damage * (elite ? ELITE.damage : 1), elite);
     e.placedAt = this.now();
+    return e;
   }
 
   /**
@@ -439,6 +524,7 @@ export class EnemySystem {
       // horde stays dense, and there is no long tail of enemies trailing behind. Only a few per second, and
       // never straight ahead, so they don't pop up in the player's path.
       const out =
+        e.flockId < 0 &&
         outsideView(e.x - px, e.y - py, halfW, halfH, DIRECTOR.recycleMargin) &&
         isBehind(e.x - px, e.y - py, heading);
       if (!this.stayPut && this.recycleBudget >= 1 && (d > farDist || (out && now - e.placedAt > graceMs))) {
@@ -449,6 +535,7 @@ export class EnemySystem {
         e.setPosition(px + Math.cos(a) * at, py + Math.sin(a) * at);
         e.push.x = 0;
         e.push.y = 0;
+        e.flockId = -1; // far from its flock now: on its own
         continue;
       }
 
@@ -520,6 +607,7 @@ export class EnemySystem {
       live.push(e);
     }
     this.drawBars();
+    this.updateFlocks(dt, px, py);
 
     // Where each one goes: toward the player, around its neighbours, with a drift of its own.
     this.targetVelocity.update(px, py, now);
@@ -527,6 +615,13 @@ export class EnemySystem {
     for (let i = 0; i < live.length; i++) {
       const e = live[i];
       const slow = now < e.slowUntil ? e.slowFactor : 1;
+      const flock = e.flockId >= 0 ? this.flocks[e.flockId] : null;
+      if (flock) {
+        // In a flock: hold its place in the formation instead of chasing.
+        const v = memberVelocity(flock, e.flockSlot, e.x, e.y, slow);
+        e.steerX = v.vx;
+        e.steerY = v.vy;
+      }
       const charge = e.def.behavior?.kind === 'charge' ? e.def.behavior : null;
       if (charge && e.charge.phase === 'windup') {
         // Stands still and crouches: the animation freezes.
@@ -556,6 +651,33 @@ export class EnemySystem {
     }
     // Bodies never sit inside each other.
     this.swarm.separate();
+  }
+
+  /**
+   * Moves every flock. A flock with no bats left is gone; the last bat of a flock flies on alone and
+   * flutters like any single bat, unless the flock is leaving. A leaving flock out of sight is taken away
+   * quietly.
+   */
+  private updateFlocks(dt: number, px: number, py: number): void {
+    const counts = this.flockCounts;
+    counts.fill(0);
+    for (const e of this.live) if (e.flockId >= 0) counts[e.flockId] += 1;
+    for (let id = 0; id < this.flocks.length; id++) {
+      const f = this.flocks[id];
+      if (!f) continue;
+      if (counts[id] === 0 || flockGone(f, px, py)) {
+        // Flown off out of sight: its bats are taken away quietly (no kill, no drop).
+        this.flocks[id] = null;
+        for (const e of this.live) if (e.flockId === id) e.despawn();
+        continue;
+      }
+      if (counts[id] === 1 && !f.leaving) {
+        this.flocks[id] = null;
+        for (const e of this.live) if (e.flockId === id) e.flockId = -1;
+        continue;
+      }
+      stepFlock(f, dt, px, py, Math.random);
+    }
   }
 
   /** The landing: dust, and the scene decides whether the player stood in it. */

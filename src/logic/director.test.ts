@@ -197,6 +197,15 @@ describe('ring and wall bursts', () => {
     expect(log.orders.some((o) => o.order.pattern === 'wall')).toBe(true);
   });
 
+  it('a swarm of bats arrives as one flock from one side, announced by name', () => {
+    const d = new SpawnDirector(createRng(1), only('bats'));
+    const log = run(d, 80, { time: 100, rate: 0 });
+    const flock = log.orders.find((o) => o.order.pattern === 'flock');
+    expect(flock).toBeDefined();
+    expect(flock!.order.count).toBe(burstCount('bats', 100));
+    expect(log.announcements.some((a) => a.kind === 'bats' && a.text.includes('bats'))).toBe(true);
+  });
+
   it('the burst grows with the fight and is capped', () => {
     expect(burstCount('swarm', 100)).toBe(0);
     expect(burstCount('ring', 0)).toBe(DIRECTOR.surges.ring.burstBase);

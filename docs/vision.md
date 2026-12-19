@@ -286,13 +286,16 @@ Ideas collected so far (nothing decided beyond the "wanted" list):
 - **Different behaviours:** flankers that come in an arc or aim ahead of you, runners that pass by,
   orbiters that keep their distance, ranged enemies that stop and shoot, chargers with a warning.
   New enemy types per ring should differ in behaviour, not only in numbers.
-  **Built so far** (`logic/behaviors.ts`, `logic/charge.ts`, set per type in `config/enemies.ts`): the bat
-  flies nearly straight over the crowd, the ghoul is a pouncer (runs up, crouches over a landing circle
+  **Built so far** (`logic/behaviors.ts`, `logic/charge.ts`, set per type in `config/enemies.ts`): flyers
+  pass over the crowd, the ghoul is a pouncer (runs up, crouches over a landing circle
   that follows you until just before the jump, leaps in an arc and lands stunned; all ghouls share a
   cooldown, so pounces come one after another with breathers, `CHARGE_COOLDOWN_MS`),
+  bats come in flocks that sweep through the player in formation and loop back for the next pass, then fly off
+  after a few passes, while some only cross the screen once (`logic/flock.ts`; at most 3 flocks at once;
+  a "bats" surge brings one big flock from a side; the last bat of a flock zigzags on its own),
   the zombie and the colossus still chase straight. A type can be limited to rings (`minRing`). The
   flank behaviour (arc, aiming ahead) exists in the code but no type uses it yet. Still to do: a charger
-  for the colossus, ranged, orbiters, runners, bat flocks that sweep from side to side.
+  for the colossus, ranged, orbiters, runners.
 - **Elites need a rethink,** but not necessarily "alone": give them a mechanic to react to
   (telegraphed charge, shield to break, summoned helpers), let them move on their own instead of
   hiding in the blob, let one weapon prefer them as a target, and set their health from a target
@@ -325,7 +328,8 @@ brings about as many enemies as the stream, only in a shape. Surge kinds:
 
 The ghouls' pounces keep running through their own global cooldown (`ChargeGate`,
 `CHARGE_COOLDOWN_MS`): the director does not touch it, so even a wave full of ghouls pounces one after
-another with breathers. Still open for the director: bat flocks that sweep from side to side, an arrow
+another with breathers. A "bats" surge sends one big flock
+from a side (`logic/flock.ts`). Still open for the director: an arrow
 on the screen edge for the side a surge comes from, and a "recommended strength" per ring.
 
 **Other ideas on the table:** obstacles (trees, ruins) that break up the crowd, tools

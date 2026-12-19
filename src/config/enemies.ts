@@ -13,9 +13,12 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     unlockAt: 0,
     // Fast and nearly straight; it flies over the crowd instead of squeezing through it.
     // (Flocks that sweep from side to side come with the wave system.)
-    behavior: { kind: 'flutter', sway: 0.2, swayHz: 0.7 },
+    // Alone (the last of its flock) it darts about in a restless zigzag.
+    behavior: { kind: 'flutter', sway: 0.55, swayHz: 1.4 },
     flies: true,
-    weight: 10,
+    flocks: true,
+    // A bat brings its whole flock, so it is picked less often than a single walker.
+    weight: 4,
   },
   zombie: {
     id: 'zombie',
