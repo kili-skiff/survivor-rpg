@@ -5,8 +5,10 @@ import {
   healthBarsLabel,
   loadSettings,
   nextHealthBars,
+  nextSfxVolume,
   otherSide,
   parseSettings,
+  sfxVolumeLabel,
   writeSettings,
 } from './settings';
 
@@ -43,6 +45,7 @@ describe('settings', () => {
       healthBar: false,
       enemyBars: true,
       villageTipSeen: false,
+      sfxVolume: 0.25,
     });
     expect(loadSettings(storage)).toEqual({
       skillSide: 'left',
@@ -50,6 +53,7 @@ describe('settings', () => {
       healthBar: false,
       enemyBars: true,
       villageTipSeen: false,
+      sfxVolume: 0.25,
     });
   });
 
@@ -65,6 +69,22 @@ describe('settings', () => {
     expect(nextHealthBars({ ...s, healthBar: false, enemyBars: true }).enemyBars).toBe(false);
   });
 
+  it('cycles the sound volume down to off and back to full', () => {
+    let s = defaultSettings();
+    expect(sfxVolumeLabel(s)).toBe('100%');
+    const seen: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      s = nextSfxVolume(s);
+      seen.push(sfxVolumeLabel(s));
+    }
+    expect(seen).toEqual(['75%', '50%', '25%', 'off', '100%']);
+  });
+
+  it('falls back to full sound for a volume it does not know', () => {
+    expect(parseSettings({ sfxVolume: 0.3 }).sfxVolume).toBe(1);
+    expect(parseSettings({ sfxVolume: 0 }).sfxVolume).toBe(0);
+  });
+
   it('does not touch the save data', () => {
     const storage = memoryStorage();
     writeSettings(storage, {
@@ -73,6 +93,7 @@ describe('settings', () => {
       healthBar: true,
       enemyBars: false,
       villageTipSeen: false,
+      sfxVolume: 1,
     });
     expect(storage.data.has('survivor-rpg.save')).toBe(false);
   });

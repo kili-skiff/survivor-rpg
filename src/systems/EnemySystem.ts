@@ -35,6 +35,7 @@ import {
 import { enemyHpMultiplier, maxEnemies, pickEnemy, spawnRate } from '../logic/spawning';
 import { Swarm, VelocityEstimator } from '../logic/swarm';
 import { BurstFx } from './BurstFx';
+import type { ImpactFx } from './ImpactFx';
 import type { DamageNumbers } from './DamageNumbers';
 
 const ENEMY_LIST: EnemyDef[] = Object.values(ENEMIES);
@@ -176,7 +177,19 @@ export class EnemySystem {
     return best.map((b) => b.e);
   }
 
-  damage(e: Enemy, amount: number, knockX = 0, knockY = 0, color = '#ffffff', source = 'other'): void {
+  /** Feedback for hits and bursts (sounds, freezes); set by the scene */
+  impact: ImpactFx | null = null;
+
+  /** `crit` shows the number big. */
+  damage(
+    e: Enemy,
+    amount: number,
+    knockX = 0,
+    knockY = 0,
+    color = '#ffffff',
+    source = 'other',
+    crit = false,
+  ): void {
     if (!e.active || e.airborne || this.devNoDamage) return; // DEV: invincible mode deals no damage
     this.devOnDamage?.(source, e.devPinned ? amount : Math.min(amount, Math.max(0, e.hp))); // DEV: arena meter
     e.hp -= amount;
@@ -187,7 +200,7 @@ export class EnemySystem {
       e.x += knockX;
       e.y += knockY;
     }
-    this.numbers.show(e.x, e.y - e.def.radius - 4, String(Math.round(amount)), color);
+    this.numbers.show(e.x, e.y - e.def.radius - 4, String(Math.round(amount)), color, false, crit);
     if (e.hp <= 0) {
       this.onKilled(e);
       this.showCorpse(e);
@@ -207,7 +220,8 @@ export class EnemySystem {
     const result = resolveHit(damage, this.mods, e, Math.random);
     const bonus = percentDamage(fx.percent ?? 0, e.maxHp, e.elite);
     const color = result.executed ? '#f87171' : result.crit ? '#fde047' : '#ffffff';
-    this.damage(e, result.damage + bonus, knockX, knockY, color, fx.source);
+    this.impact?.onHit(e, fx.source, result.damage + bonus, result.crit);
+    this.damage(e, result.damage + bonus, knockX, knockY, color, fx.source, result.crit);
     if (e.active && fx.knockback) {
       const speed = pushSpeed(fx.knockback, e.def.knockResist ?? 0, e.elite);
       addPush(e.push, speed, fromX, fromY, e.x, e.y);
@@ -218,6 +232,7 @@ export class EnemySystem {
   /** Hurts every enemy near (x, y) except `skip`, with a ring to show where. */
   private burst(x: number, y: number, radius: number, amount: number, skip: Enemy, source?: string): void {
     this.bursts.add(x, y, radius);
+    this.impact?.onBurst();
     for (const n of this.active()) {
       if (n === skip || n.airborne) continue;
       if (inBurst(Math.hypot(n.x - x, n.y - y), n.radius, radius))

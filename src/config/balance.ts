@@ -292,3 +292,50 @@ export const FEATHER_FLIGHT = {
   /** A hit taken while it burns throws it back this far (ms); it never breaks it off */
   hitSetbackMs: 500,
 };
+
+/**
+ * How hits and kills feel (systems/ImpactFx.ts): short freezes (hitstop), camera shake and the burst of bits
+ * when an enemy dies. Freezes stop the fight for a moment; they never stack beyond `maxFreezeMs`.
+ */
+export const IMPACT = {
+  /** Freeze when an elite dies (ms) */
+  eliteKillFreezeMs: 70,
+  /** Freeze on a critical hit that deals at least `bigCritShare` of the enemy's maximum health (ms) */
+  bigCritFreezeMs: 40,
+  bigCritShare: 0.5,
+  /** Freeze when the player is hit (ms) */
+  hurtFreezeMs: 55,
+  /** Longest freeze in a row, however many causes come together (ms) */
+  maxFreezeMs: 90,
+  /** After a freeze, no new one for this long (ms), so a busy fight never stutters */
+  freezeCooldownMs: 250,
+  /** Camera shake when an elite dies: duration (ms) and strength */
+  eliteKillShakeMs: 220,
+  eliteKillShake: 0.008,
+  /** Camera shake of a burst (an exploding bolt): duration (ms) and strength; at most one per `burstShakeGapMs` */
+  burstShakeMs: 70,
+  burstShake: 0.0018,
+  burstShakeGapMs: 160,
+  /**
+   * Dark gore flying out of a dying enemy, falling to the ground and fading: how many (more for bigger ones),
+   * how fast (px/s), how long (ms) and their size at the start (they shrink as they fly)
+   */
+  killBits: 5,
+  killBitsPerRadius: 0.2,
+  eliteKillBits: 16,
+  killBitSpeed: 95,
+  killBitLifeMs: 520,
+  killBitScale: 1.1,
+  /** A dark puff of smoke and ash where an enemy dies: its size (scale of the light texture), time (ms) and opacity */
+  killPuffScale: 0.42,
+  killPuffMs: 420,
+  killPuffAlpha: 0.45,
+  /** Colour of that puff */
+  killPuffColor: 0x0b0a0f,
+  /** A short, dim glow of embers where an elite dies (ms) */
+  eliteFlashMs: 320,
+  eliteFlashColor: 0xb4532a,
+  /** Critical hit numbers: size factor and how long they pop (ms) */
+  critNumberScale: 1.45,
+  critPopMs: 140,
+} as const;

@@ -16,6 +16,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     behavior: { kind: 'flutter', sway: 0.2, swayHz: 0.7 },
     flies: true,
     weight: 10,
+    bitColor: 0x3a2c4c,
   },
   zombie: {
     id: 'zombie',
@@ -31,6 +32,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     // The plain, relentless chaser: slow and straight, so the others stand out next to it.
     behavior: { kind: 'chase' },
     weight: 6,
+    bitColor: 0x3d4f1f,
   },
   ghoul: {
     id: 'ghoul',
@@ -55,6 +57,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
       restSec: 0.9,
     },
     weight: 4,
+    bitColor: 0x6e1f0b,
   },
   brute: {
     id: 'brute',
@@ -72,5 +75,6 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     // Big and heavy: it only moves a little when pushed.
     knockResist: 0.55,
     weight: 1,
+    bitColor: 0x5c1010,
   },
 };

@@ -7,6 +7,8 @@ import { CHARACTER_SPRITES, dieAnim, SHEET, walkAnim, type Facing } from '../con
 import { VILLAGE_ASSETS, VILLAGER_SPRITES } from '../config/village';
 import { TILESET } from '../config/tiles';
 import { COLORS } from '../ui/theme';
+import { KILL_BIT_TEXTURE } from '../systems/ImpactFx';
+import { loadSounds } from '../systems/SoundSystem';
 
 type G = Phaser.GameObjects.Graphics;
 
@@ -49,6 +51,8 @@ export class BootScene extends Phaser.Scene {
     for (const v of Object.values(VILLAGER_SPRITES)) {
       this.load.spritesheet(v.key, v.path, { frameWidth: SHEET.frameSize, frameHeight: SHEET.frameSize });
     }
+    // Sound effects (config/sounds.ts). Without them (e.g. in the single-file build) the game is silent.
+    loadSounds(this.load);
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, () => undefined);
   }
 
@@ -396,6 +400,10 @@ export class BootScene extends Phaser.Scene {
     make('gem-big', 16, 22, (g) => {
       g.fillStyle(COLORS.gemBig).fillTriangle(8, 0, 0, 11, 16, 11).fillTriangle(8, 22, 0, 11, 16, 11);
       g.fillStyle(0xf3e8ff).fillTriangle(8, 3, 4, 11, 8, 11);
+    });
+    // One bit of gore of a dying enemy: an uneven blot, white so it takes the enemy's colour (systems/ImpactFx.ts).
+    make(KILL_BIT_TEXTURE, 7, 6, (g) => {
+      g.fillStyle(0xffffff).fillEllipse(3.5, 3, 6, 4.5).fillCircle(5, 2, 1.5);
     });
     make('heart', 20, 18, (g) => drawHeart(g, 10, 9, 9, COLORS.heal));
     make('chest', 26, 22, (g) => {

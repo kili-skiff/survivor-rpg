@@ -34,6 +34,8 @@ import { hearthBonus } from '../logic/hearth';
 import { computePlayerStats, createStartLoadout } from '../logic/stats';
 import {
   healthBarsLabel,
+  nextSfxVolume,
+  sfxVolumeLabel,
   loadSettings,
   nextHealthBars,
   otherSide,
@@ -1472,6 +1474,10 @@ export class WorldMapScene extends Phaser.Scene {
         {
           label: `Health bars: ${healthBarsLabel(settings)}`,
           run: () => change(nextHealthBars(settings)),
+        },
+        {
+          label: `Sound: ${sfxVolumeLabel(settings)}`,
+          run: () => change(nextSfxVolume(settings)),
         },
       ],
       hint: 'These settings apply to every fight.',
