@@ -10,7 +10,9 @@ import {
   type SpawnOrder,
   headingOf,
   scatterAngle,
+  isBehind,
   recycleAngle,
+  refillRecycleBudget,
   edgeDistance,
   outsideView,
 } from './director';
@@ -334,11 +336,40 @@ describe('spawning ahead of a moving player', () => {
     expect(ahead / 2000).toBeLessThan(0.85);
   });
 
-  it('moves enemies that fell behind ahead of a moving player', () => {
-    for (const r of [0, 0.5, 0.999]) {
-      const a = recycleAngle(seq(r), Math.PI);
-      expect(Math.cos(a)).toBeLessThan(0); // heading west: they come back in the west
+  it('moves enemies that fell behind to a flank of a moving player, never straight ahead', () => {
+    for (const side of [0.2, 0.8]) {
+      for (const r of [0, 0.5, 0.999]) {
+        const a = recycleAngle(seq(side, r), 0); // heading east
+        const off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+        expect(off).toBeGreaterThanOrEqual(DIRECTOR.recycleSideMin - 1e-9);
+        expect(off).toBeLessThanOrEqual(DIRECTOR.recycleSideMax + 1e-9);
+      }
     }
+    // Both flanks are used.
+    expect(Math.sin(recycleAngle(seq(0.2, 0.5), 0))).toBeLessThan(0);
+    expect(Math.sin(recycleAngle(seq(0.8, 0.5), 0))).toBeGreaterThan(0);
+  });
+
+  it('only moves enemies behind a moving player, any around a standing one', () => {
+    expect(isBehind(-500, 40, 0)).toBe(true);
+    expect(isBehind(500, 40, 0)).toBe(false);
+    expect(isBehind(500, 40, null)).toBe(true);
+  });
+
+  it('moves only a few enemies per second', () => {
+    let budget = 0;
+    let moved = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      budget = refillRecycleBudget(budget, 1 / 60);
+      while (budget >= 1) {
+        budget -= 1;
+        moved++;
+      }
+    }
+    expect(moved).toBeLessThanOrEqual(DIRECTOR.recyclePerSec);
+    expect(moved).toBeGreaterThanOrEqual(DIRECTOR.recyclePerSec - 1);
+    // A long pause does not save up a whole crowd.
+    expect(refillRecycleBudget(0, 100)).toBe(DIRECTOR.recyclePerSec);
   });
 });
 

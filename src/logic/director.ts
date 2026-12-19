@@ -243,9 +243,27 @@ export function scatterAngle(rng: Rng, heading: number | null, params: DirectorP
   return rng() * Math.PI * 2;
 }
 
-/** Where an enemy that fell behind is moved to: ahead of a moving player, anywhere around a standing one. */
+/**
+ * Where an enemy that fell behind is moved to: on a flank of a moving player (`recycleSideMin` to
+ * `recycleSideMax` left or right of the heading, never straight ahead), anywhere around a standing one.
+ */
 export function recycleAngle(rng: Rng, heading: number | null, params: DirectorParams = DIRECTOR): number {
-  return heading !== null ? heading + (rng() - 0.5) * params.recycleSpread : rng() * Math.PI * 2;
+  if (heading === null) return rng() * Math.PI * 2;
+  const side = rng() < 0.5 ? -1 : 1;
+  return heading + side * (params.recycleSideMin + rng() * (params.recycleSideMax - params.recycleSideMin));
+}
+
+/**
+ * Whether an enemy out of view at offset (dx, dy) from the player may be moved: only one behind a moving
+ * player (enemies off screen ahead or to the side are coming anyway); any while the player stands.
+ */
+export function isBehind(dx: number, dy: number, heading: number | null): boolean {
+  return heading === null || dx * Math.cos(heading) + dy * Math.sin(heading) < 0;
+}
+
+/** The budget of enemies that may be moved, refilled at `recyclePerSec` over `dt` seconds (capped). */
+export function refillRecycleBudget(budget: number, dt: number, params: DirectorParams = DIRECTOR): number {
+  return Math.min(params.recyclePerSec, budget + dt * params.recyclePerSec);
 }
 
 /**

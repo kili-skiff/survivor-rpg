@@ -25,7 +25,9 @@ import {
   forEachSpawnPoint,
   headingOf,
   outsideView,
+  isBehind,
   recycleAngle,
+  refillRecycleBudget,
   SpawnDirector,
   type Announcement,
   type DirectorPhase,
@@ -370,6 +372,8 @@ export class EnemySystem {
 
   /** Enemies stay where they are instead of being moved ahead of the player when out of view (inside the hut) */
   stayPut = false;
+  /** How many enemies that fell behind may be moved now (refilled over time, `recyclePerSec`) */
+  private recycleBudget = 0;
 
   /** One elite of the type `kind` right at (x, y) with `hpMul` times an elite's health (a beast that wakes up). */
   eliteAt(x: number, y: number, kind: EnemyId, runTime: number, fightTime: number, hpMul: number): void {
@@ -407,6 +411,7 @@ export class EnemySystem {
     const farDist = this.viewDiag * 0.8;
     const graceMs = DIRECTOR.recycleGraceSec * 1000;
     const heading = headingOf(this.targetVelocity.x, this.targetVelocity.y);
+    this.recycleBudget = refillRecycleBudget(this.recycleBudget, dt);
     const live = this.live;
     live.length = 0;
     const rings = this.eliteRings;
@@ -430,13 +435,17 @@ export class EnemySystem {
       const dy = py - e.y;
       const d = Math.hypot(dx, dy) || 1;
 
-      // Fell behind, well out of view? Move it ahead of the player instead of despawning: the horde stays
-      // dense, and there is no long tail of enemies trailing behind.
-      const out = outsideView(e.x - px, e.y - py, halfW, halfH, DIRECTOR.recycleMargin);
-      if (!this.stayPut && (d > farDist || (out && now - e.placedAt > graceMs))) {
+      // Fell behind, well out of view? Move it back to a flank of the player instead of despawning: the
+      // horde stays dense, and there is no long tail of enemies trailing behind. Only a few per second, and
+      // never straight ahead, so they don't pop up in the player's path.
+      const out =
+        outsideView(e.x - px, e.y - py, halfW, halfH, DIRECTOR.recycleMargin) &&
+        isBehind(e.x - px, e.y - py, heading);
+      if (!this.stayPut && this.recycleBudget >= 1 && (d > farDist || (out && now - e.placedAt > graceMs))) {
+        this.recycleBudget -= 1;
         const a = recycleAngle(Math.random, heading);
         e.placedAt = now;
-        const at = edgeDistance(a, halfW, halfH, DIRECTOR.spawnMargin);
+        const at = edgeDistance(a, halfW, halfH, DIRECTOR.recycleAppearMargin);
         e.setPosition(px + Math.cos(a) * at, py + Math.sin(a) * at);
         e.push.x = 0;
         e.push.y = 0;
