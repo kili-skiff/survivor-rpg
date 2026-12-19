@@ -1,6 +1,7 @@
 // Device settings: how the player likes to hold and control the game.
 // Kept apart from SaveData, because they belong to the device and not to game progress.
 
+import { SFX_VOLUME_STEPS } from '../config/sounds';
 import type { KeyValueStorage } from './save';
 
 const SETTINGS_KEY = 'survivor-rpg.settings';
@@ -18,10 +19,19 @@ export interface Settings {
   enemyBars: boolean;
   /** The hint on the menu of places in the village was seen (the menu opened once). */
   villageTipSeen: boolean;
+  /** Volume of the sound effects, one of SFX_VOLUME_STEPS (0 = off). */
+  sfxVolume: number;
 }
 
 export function defaultSettings(): Settings {
-  return { skillSide: 'right', lighting: true, healthBar: true, enemyBars: false, villageTipSeen: false };
+  return {
+    skillSide: 'right',
+    lighting: true,
+    healthBar: true,
+    enemyBars: false,
+    villageTipSeen: false,
+    sfxVolume: SFX_VOLUME_STEPS[0],
+  };
 }
 
 /** Reads settings leniently: unknown or broken values fall back to the defaults. */
@@ -35,6 +45,9 @@ export function parseSettings(raw: unknown): Settings {
     healthBar: typeof data.healthBar === 'boolean' ? data.healthBar : base.healthBar,
     enemyBars: typeof data.enemyBars === 'boolean' ? data.enemyBars : base.enemyBars,
     villageTipSeen: data.villageTipSeen === true,
+    sfxVolume: SFX_VOLUME_STEPS.includes(data.sfxVolume as number)
+      ? (data.sfxVolume as number)
+      : base.sfxVolume,
   };
 }
 
@@ -70,4 +83,15 @@ export function nextHealthBars(s: Settings): Settings {
 
 export function otherSide(side: Side): Side {
   return side === 'left' ? 'right' : 'left';
+}
+
+/** The next sound volume step: 100%, 75%, 50%, 25%, off, and around again. */
+export function nextSfxVolume(s: Settings): Settings {
+  const i = SFX_VOLUME_STEPS.indexOf(s.sfxVolume);
+  return { ...s, sfxVolume: SFX_VOLUME_STEPS[(i + 1) % SFX_VOLUME_STEPS.length] };
+}
+
+/** The sound volume as shown on its button, e.g. "75%" or "off". */
+export function sfxVolumeLabel(s: Settings): string {
+  return s.sfxVolume > 0 ? `${Math.round(s.sfxVolume * 100)}%` : 'off';
 }

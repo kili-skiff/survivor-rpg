@@ -130,6 +130,8 @@ import {
 } from '../dev/expeditionStatsStore'; // DEV:
 import type { DevFightStats } from '../dev/DevPanel'; // DEV:
 import { castFrostNova } from '../systems/skills/frostNova';
+import { ImpactFx } from '../systems/ImpactFx';
+import { SoundSystem } from '../systems/SoundSystem';
 import { createWeapon, type Weapon } from '../systems/weapons';
 import { viewportSize } from '../ui/display';
 import { COLORS, css } from '../ui/theme';
@@ -220,6 +222,9 @@ export class GameScene extends Phaser.Scene {
   private enemies!: EnemySystem;
   private pickups!: PickupSystem;
   private numbers!: DamageNumbers;
+  private impact!: ImpactFx;
+  /** The physics stand still for a short freeze (hitstop) */
+  private physicsFrozen = false;
   private herbs!: HerbSystem;
   private potions!: PotionSystem;
   /** Ring of this fight's hex (1 for fights outside the map) */
@@ -369,6 +374,9 @@ export class GameScene extends Phaser.Scene {
     );
     this.enemies.devNoDamage = this.devInvincible(); // DEV: invincible mode
     this.pickups = new PickupSystem(this, this.player, (p) => this.onPickup(p));
+    this.impact = new ImpactFx(this, new SoundSystem(this, loadSettings(safeStorage()).sfxVolume));
+    this.enemies.impact = this.impact;
+    this.physicsFrozen = false;
     this.ctx = {
       scene: this,
       player: this.player,
@@ -559,6 +567,11 @@ export class GameScene extends Phaser.Scene {
   /** Health bars over enemies on or off (from the pause menu). */
   setEnemyBars(on: boolean): void {
     this.enemies.showBars = on;
+  }
+
+  /** Volume of the sound effects, 0..1 (from the pause menu). */
+  setSfxVolume(volume: number): void {
+    this.impact.sound.setVolume(volume);
   }
 
   /** Night lighting on or off (from the pause menu). */
@@ -1262,6 +1275,17 @@ export class GameScene extends Phaser.Scene {
       this.lighting.update(this.time.now);
       return;
     }
+    // A short freeze (hitstop) on a big moment: the fight stands still, only the light keeps flickering.
+    if (this.impact.frozen()) {
+      if (!this.physicsFrozen) this.physics.world.pause();
+      this.physicsFrozen = true;
+      this.lighting.update(this.time.now);
+      return;
+    }
+    if (this.physicsFrozen) {
+      this.physics.world.resume();
+      this.physicsFrozen = false;
+    }
     const dms = Math.min(deltaMs, 50);
     const dt = dms / 1000;
     this.clock += dms;
@@ -1364,10 +1388,12 @@ export class GameScene extends Phaser.Scene {
       // A dash breaks off a burning feather, like walking does.
       this.cancelFeather();
       this.player.startDash(this.skillStats.dash, controls.moveX, controls.moveY);
+      this.impact.sound.play('dash');
       this.skillReadyAt.dash = this.clock + this.skillStats.dash.cooldown;
     }
     if (controls.consume('nova') && this.clock >= this.skillReadyAt.nova) {
       castFrostNova(this.ctx, this.skillStats.nova);
+      this.impact.sound.play('nova');
       this.skillReadyAt.nova = this.clock + this.skillStats.nova.cooldown;
     }
   }
@@ -1515,6 +1541,7 @@ export class GameScene extends Phaser.Scene {
     if (thorns > 0) this.enemies.damage(e, thorns, 0, 0, '#a3e635');
     const dmg = damageAfterArmor(e.damage, this.run.stats.armor) * damageTakenMultiplier(this.potions.active);
     this.run.hp -= dmg;
+    this.impact.onPlayerHurt();
     this.devRecorder?.damageTaken(dmg); // DEV: expedition stats
     if (this.devArena) this.devArena.taken += dmg; // DEV: arena: damage taken
     this.numbers.show(this.player.x, this.player.y - 22, `-${Math.round(dmg)}`, '#ff6b81', true);
@@ -1542,6 +1569,7 @@ export class GameScene extends Phaser.Scene {
 
   private onEnemyKilled(e: Enemy): void {
     this.run.kills += 1;
+    this.impact.onKill(e);
     this.devMeter?.kill(this.clock); // DEV: damage meter
     this.devRecorder?.kill(); // DEV: expedition stats
     if (Math.random() < BALANCE.healDropChance) this.pickups.drop(e.x, e.y, 'heal', BALANCE.healAmount);
@@ -1571,20 +1599,24 @@ export class GameScene extends Phaser.Scene {
     }
     if (p.kind === 'embers') {
       const embers = this.gainEmbers(p.value);
+      this.impact.sound.play('embers');
       this.numbers.show(this.player.x, this.player.y - 26, `+${embersText(embers)}`, '#fdba74', true);
       return;
     }
     if (p.kind === 'heal') {
       this.heal(p.value);
+      this.impact.sound.play('heal');
       this.numbers.show(this.player.x, this.player.y - 24, `+${p.value}`, '#4ade80', true);
       return;
     }
+    this.impact.onGem();
     const r = addXp({ level: this.run.level, xp: this.run.xp }, p.value);
     this.run.level = r.level;
     this.run.xp = r.xp;
     for (let i = 0; i < r.levelsGained; i++)
       this.devRecorder?.levelUp(r.level - r.levelsGained + 1 + i, this.run.time); // DEV: expedition stats
     if (r.levelsGained > 0) {
+      this.impact.sound.play('level-up');
       this.pendingLevelUps += r.levelsGained;
       if (!this.levelUpOpen) this.openLevelUp();
     }
@@ -1592,6 +1624,7 @@ export class GameScene extends Phaser.Scene {
 
   private openChest(reward: ChestReward): void {
     this.chestOpen = true;
+    this.impact.sound.play('chest');
     this.controls.reset();
     this.scene.pause();
     this.events.emit('chest', reward);

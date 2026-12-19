@@ -74,7 +74,9 @@ src/
     weapons/   one class per weapon + factory in index.ts
     skills/    active skills (e.g. Frost Nova)
     PlayerController, PlayerHealthBar (small bar under the player's feet), EventSystem (what waits on an event hex) and HutInterior (the room inside the hut), LanternSystem (the carried lantern, also its going out and lighting again), RebirthFx (the burst of fire in the Nest when the watchman wakes up), GroundDecor (plants, stones and bones scattered over the fight ground, placed by `logic/decor.ts`), EnemySystem, PickupSystem, HerbSystem, PotionSystem, LightingSystem,
-    DamageNumbers, VillageAmbience (sparks, smoke, bats and fog in the walkable village)
+    DamageNumbers, VillageAmbience (sparks, smoke, bats and fog in the walkable village), SoundSystem (plays
+    sound effects by name; files, loudness and throttling in `config/sounds.ts`), ImpactFx (how hits and kills
+    feel: their sounds, bits flying from a dying enemy, a short freeze and shake for big moments; `IMPACT`)
   panels/    Village panels (CauldronPanel, MerchantPanel, DeedsPanel, ArmoryPanel, HearthPanel, DialoguePanel, RewardCard) and the build page (BuildPanel: weapons, skills, items and stats; used by the fight's pause menu and the map's menu) and MenuPanel (a pause-style list of buttons): drawn on top of any scene,
              logic lives in logic/
   scenes/    Boot (placeholder graphics), WorldMap (hex map, travel), Village (the walkable village: map,
@@ -85,9 +87,12 @@ src/
   ui/        Display helpers (pixel density, safe area), colors, the drifting night fog on the world map (mapFog), chips with tooltips for the fall screen and the pause menu's build page (`ChipBoard`)
   dev/       Dev-only test helpers behind one switch (DEV_TOOLS); calls are marked `// DEV:`
 public/assets/  Art files served as they are (tiles/ for the world map, sprites/ for fight characters,
-                ground/ for the fight ground, one seamless tile per biome, village/ for the walkable village)
+                ground/ for the fight ground, one seamless tile per biome, village/ for the walkable village,
+                sfx/ for sound effects, an .ogg and an .mp3 of each)
 scripts/lpc/    Builds the character sheets (fighters and villagers) from LPC layers (Python + Pillow; see the script's header)
 scripts/ground/ Generates the ground tiles, the scattered details (`decor.png` atlas), the soft patches over the ground and the hut's floor and walls (`build_hut.py`) (Python + Pillow + numpy; our own art, replaceable)
+scripts/sfx/    Generates the first set of sound effects (Python + numpy + ffmpeg; our own sounds, meant to be replaced:
+                drop other files into public/assets/sfx/ or point `config/sounds.ts` at them)
 scripts/village/ Builds the walkable village from LPC packs: map (Tiled JSON), ground tiles, props atlas
                 (Python + Pillow; see the script's header); the art is a first sketch, to be replaced
 ```
@@ -254,7 +259,11 @@ weapon, ores and the blacksmith.
       forge, smoke from its chimney, now and then a bat, fog along the palisade. Next: a house panel for stash and belt.
       What the game reads from the village map is listed in the header of `scripts/village/build_village.py`;
       other village art works if it keeps to that
-- [ ] Sound effects and music (beta B3)
+- [ ] Sound effects and music (beta B3). Built early: a first set of our own sound effects for hits per weapon,
+      kills, crits, getting hurt, level-ups, gems (rising in pitch when they come quickly), embers, healing,
+      chests, the dash and the nova (`scripts/sfx/`, `config/sounds.ts`), a sound volume setting (100% to off,
+      in both menus), and hit feel: bits and a pop of light when an enemy dies, a short freeze (hitstop) and
+      shake when an elite dies, on big crits and when you are hit, bigger popping crit numbers (`IMPACT`)
 - [ ] Real art (sprite atlas) instead of placeholders (beta B5)
 - [ ] Seasons with a shared seed (Diablo-style: map resets, village and weapons stay); a season ranking only maybe, later (needs a server)
 - [ ] PWA (installable), then Capacitor (Android/iOS) and Tauri (desktop)

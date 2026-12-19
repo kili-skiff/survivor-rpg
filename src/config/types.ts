@@ -247,6 +247,8 @@ export interface EnemyDef {
   flies?: boolean;
   /** Relative spawn weight */
   weight: number;
+  /** Colour of the bits that fly out when it dies (systems/ImpactFx.ts) */
+  bitColor: number;
 }
 
 /** One hex segment of an expedition. For now there is only a single default segment. */

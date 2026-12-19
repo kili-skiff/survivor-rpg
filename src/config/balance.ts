@@ -292,3 +292,44 @@ export const FEATHER_FLIGHT = {
   /** A hit taken while it burns throws it back this far (ms); it never breaks it off */
   hitSetbackMs: 500,
 };
+
+/**
+ * How hits and kills feel (systems/ImpactFx.ts): short freezes (hitstop), camera shake and the burst of bits
+ * when an enemy dies. Freezes stop the fight for a moment; they never stack beyond `maxFreezeMs`.
+ */
+export const IMPACT = {
+  /** Freeze when an elite dies (ms) */
+  eliteKillFreezeMs: 70,
+  /** Freeze on a critical hit that deals at least `bigCritShare` of the enemy's maximum health (ms) */
+  bigCritFreezeMs: 40,
+  bigCritShare: 0.5,
+  /** Freeze when the player is hit (ms) */
+  hurtFreezeMs: 55,
+  /** Longest freeze in a row, however many causes come together (ms) */
+  maxFreezeMs: 90,
+  /** After a freeze, no new one for this long (ms), so a busy fight never stutters */
+  freezeCooldownMs: 250,
+  /** Camera shake when an elite dies: duration (ms) and strength */
+  eliteKillShakeMs: 220,
+  eliteKillShake: 0.008,
+  /** Camera shake of a burst (an exploding bolt): duration (ms) and strength; at most one per `burstShakeGapMs` */
+  burstShakeMs: 70,
+  burstShake: 0.0018,
+  burstShakeGapMs: 160,
+  /** Bits flying out of a dying enemy: how many (more for bigger ones), how far (px) and how long (ms) */
+  killBits: 7,
+  killBitsPerRadius: 0.25,
+  eliteKillBits: 26,
+  killBitSpeed: 190,
+  killBitLifeMs: 420,
+  /** Size of a bit at its start (it shrinks as it flies) */
+  killBitScale: 1.5,
+  /** A soft white pop of light where any enemy dies: its size (scale of the light texture) and time (ms) */
+  killPopScale: 0.32,
+  killPopMs: 140,
+  /** A short flash of light where an elite dies (ms) */
+  eliteFlashMs: 260,
+  /** Critical hit numbers: size factor and how long they pop (ms) */
+  critNumberScale: 1.45,
+  critPopMs: 140,
+} as const;

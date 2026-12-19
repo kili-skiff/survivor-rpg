@@ -19,6 +19,8 @@ import { goalCounter, goalLabel } from '../logic/goals';
 import { rewardLabel } from '../logic/rewards';
 import {
   healthBarsLabel,
+  nextSfxVolume,
+  sfxVolumeLabel,
   loadSettings,
   nextHealthBars,
   otherSide,
@@ -1790,6 +1792,8 @@ export class UIScene extends Phaser.Scene {
     const side = this.settings.skillSide === 'left' ? 'left' : 'right';
     const light = this.settings.lighting ? 'on' : 'off';
     const bar = healthBarsLabel(this.settings);
+    const volume = sfxVolumeLabel(this.settings);
+    const sound = () => this.toggleSfxVolume();
     const resume = () => this.togglePause();
     const skills = () => this.toggleSkillSide();
     const lighting = () => this.toggleLighting();
@@ -1801,31 +1805,35 @@ export class UIScene extends Phaser.Scene {
     };
     const hint = 'Hold "Give up" to end the expedition, like falling.';
     if (W > H * 1.3) {
-      // Landscape: game actions on the left, settings on the right.
+      // Landscape: game actions on the left, settings in two columns to the right of them.
       // The block runs from the title (70 above) to the hint (178 below): centred on the screen.
       const y = Math.max(H / 2 - 54 * u, this.sa.top + 110 * u);
       this.text(W / 2, y - 70 * u, 'Paused', 30, { fontStyle: 'bold' });
-      const lx = W / 2 - 115 * u;
-      const rx = W / 2 + 115 * u;
-      this.button(lx, y, 'Resume', resume);
-      this.button(lx, y + 64 * u, 'Build & stats', buildPage, false);
-      this.button(lx, y + 128 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
-      this.button(rx, y, `Skills: ${side} side`, skills, false);
-      this.button(rx, y + 64 * u, `Night light: ${light}`, lighting, false);
-      this.button(rx, y + 128 * u, `Health bars: ${bar}`, healthBar, false);
+      const bw = 190;
+      const lx = W / 2 - 205 * u;
+      const mx = W / 2;
+      const rx = W / 2 + 205 * u;
+      this.button(lx, y, 'Resume', resume, true, 0, bw);
+      this.button(lx, y + 64 * u, 'Build & stats', buildPage, false, 0, bw);
+      this.button(lx, y + 128 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS, bw);
+      this.button(mx, y, `Skills: ${side} side`, skills, false, 0, bw);
+      this.button(mx, y + 64 * u, `Night light: ${light}`, lighting, false, 0, bw);
+      this.button(rx, y, `Health bars: ${bar}`, healthBar, false, 0, bw);
+      this.button(rx, y + 64 * u, `Sound: ${volume}`, sound, false, 0, bw);
       this.text(W / 2, y + 170 * u, hint, 12, { color: '#a1a1aa' });
       return;
     }
-    // The block runs from the title (76 above) to the hint (362 below): centred on the screen.
-    const y = Math.max(H / 2 - 143 * u, this.sa.top + 120 * u);
+    // The block runs from the title (76 above) to the hint (426 below): centred on the screen.
+    const y = Math.max(H / 2 - 175 * u, this.sa.top + 120 * u);
     this.text(W / 2, y - 76 * u, 'Paused', 34, { fontStyle: 'bold' });
     this.button(W / 2, y, 'Resume', resume);
     this.button(W / 2, y + 64 * u, 'Build & stats', buildPage, false);
     this.button(W / 2, y + 128 * u, `Skills: ${side} side`, skills, false);
     this.button(W / 2, y + 192 * u, `Night light: ${light}`, lighting, false);
     this.button(W / 2, y + 256 * u, `Health bars: ${bar}`, healthBar, false);
-    this.button(W / 2, y + 320 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
-    this.text(W / 2, y + 362 * u, hint, 12, { color: '#a1a1aa' });
+    this.button(W / 2, y + 320 * u, `Sound: ${volume}`, sound, false);
+    this.button(W / 2, y + 384 * u, 'Hold: Give up', giveUp, false, GIVE_UP_HOLD_MS);
+    this.text(W / 2, y + 426 * u, hint, 12, { color: '#a1a1aa' });
   }
 
   /** Moves the skill buttons to the other screen edge and remembers the choice on this device. */
@@ -1834,6 +1842,14 @@ export class UIScene extends Phaser.Scene {
     this.settings = { ...this.settings, lighting: !this.settings.lighting };
     writeSettings(safeStorage(), this.settings);
     this.gs.setLighting(this.settings.lighting);
+    this.showPause();
+  }
+
+  /** Sound volume: 100%, 75%, 50%, 25%, off; remembered on this device. */
+  private toggleSfxVolume(): void {
+    this.settings = nextSfxVolume(this.settings);
+    writeSettings(safeStorage(), this.settings);
+    this.gs.setSfxVolume(this.settings.sfxVolume);
     this.showPause();
   }
 
