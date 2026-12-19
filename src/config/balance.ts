@@ -292,3 +292,33 @@ export const FEATHER_FLIGHT = {
   /** A hit taken while it burns throws it back this far (ms); it never breaks it off */
   hitSetbackMs: 500,
 };
+
+/**
+ * Bat flocks (logic/flock.ts): bats come in tight groups that sweep through the player and turn for another
+ * pass, instead of chasing like the walkers. A flock is led by an invisible point; every bat holds its place
+ * around it. A bat left alone flutters on its own (its `flutter` behaviour).
+ */
+export const FLOCK = {
+  /** How fast a flock flies (px/s); a little faster than the player walks, so it cannot be outrun */
+  speed: 165,
+  /** How fast it can turn (radians per second); with the speed this sets the size of its loop (≈ 120 px) */
+  turnRate: 1.4,
+  /** Each flock turns a little faster or slower than this, by up to this share */
+  turnJitter: 0.2,
+  /** Within this distance of the player a flock flies straight on: it commits to its pass */
+  commitDist: 120,
+  /** It aims this far beside the player (px, up to), so a pass grazes instead of always hitting the centre */
+  aimOffset: 40,
+  /** How strongly a bat pulls back to its place in the formation (per second) */
+  catchUp: 4,
+  /** A bat never flies faster than this many times the flock's speed while catching up */
+  maxCatchUp: 1.6,
+  /** Size of the formation: bats spread over an oval this long (along the way it flies) and this wide (px) */
+  length: 70,
+  width: 46,
+  /** In the normal stream, a bat comes with this many more (a small flock of 3 to 5) */
+  streamMin: 3,
+  streamMax: 5,
+  /** At most this many flocks at once; more bats then come alone */
+  maxFlocks: 10,
+} as const;
