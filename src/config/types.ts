@@ -247,6 +247,8 @@ export interface EnemyDef {
   flies?: boolean;
   /** Relative spawn weight */
   weight: number;
+  /** Comes in flocks that sweep through the player (logic/flock.ts) instead of chasing; alone it uses `behavior` */
+  flocks?: boolean;
 }
 
 /** One hex segment of an expedition. For now there is only a single default segment. */

@@ -5,7 +5,7 @@
 // multiplied by a factor per phase, so a whole cycle brings roughly as many enemies as the stream,
 // only in a shape.
 
-export type SurgeKind = 'swarm' | 'ring' | 'wall';
+export type SurgeKind = 'swarm' | 'ring' | 'wall' | 'bats';
 
 export interface SurgeDef {
   /** How often this kind is picked, relative to the others */
@@ -149,6 +149,17 @@ export const DIRECTOR: DirectorParams = {
       burstBase: 10,
       burstPerSec: 0.1,
       burstMax: 26,
+    },
+    // A big flock of bats from one side that sweeps through and turns for more passes (logic/flock.ts).
+    bats: {
+      weight: 1,
+      from: 30,
+      warningSec: 2.5,
+      surgeSec: 6,
+      surgeMult: 1,
+      burstBase: 8,
+      burstPerSec: 0.03,
+      burstMax: 14,
     },
   },
 };

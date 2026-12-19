@@ -5,7 +5,7 @@ import { DIRECTOR, type DirectorParams, type SurgeKind } from '../config/directo
 import type { Rng } from './spawning';
 
 /** Where a group of new enemies appears around the player */
-export type SpawnPattern = 'scatter' | 'side' | 'ring' | 'wall';
+export type SpawnPattern = 'scatter' | 'side' | 'ring' | 'wall' | 'flock';
 
 /** "Place `count` enemies like this"; `angle` is the side they come from (0 = east, clockwise on screen) */
 export interface SpawnOrder {
@@ -48,6 +48,7 @@ export function directionName(angle: number): string {
 
 export function announcementText(kind: SurgeKind, angle: number): string {
   if (kind === 'ring') return 'Something is closing in from all sides!';
+  if (kind === 'bats') return `A swarm of bats from the ${directionName(angle)}!`;
   const side = directionName(angle);
   return kind === 'wall'
     ? `A wall of enemies approaches from the ${side}!`
@@ -178,7 +179,8 @@ export class SpawnDirector {
         this.setDuration(p.surges[this.kind].surgeSec);
         const count = Math.min(room, burstCount(this.kind, time, p));
         if (count > 0) {
-          step.orders.push({ count, pattern: this.kind === 'ring' ? 'ring' : 'wall', angle: this.angle });
+          const pattern = this.kind === 'ring' ? 'ring' : this.kind === 'bats' ? 'flock' : 'wall';
+          step.orders.push({ count, pattern, angle: this.angle });
           ordered = count;
         }
         break;
@@ -323,6 +325,16 @@ export function forEachSpawnPoint(
         place(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
       }
       break;
+    case 'flock': {
+      // A tight group just outside one side (the enemy system turns it into a bat flock, logic/flock.ts).
+      const d = at(angle) + 30;
+      for (let i = 0; i < count; i++) {
+        const r = Math.sqrt(rng()) * 40;
+        const t = rng() * turn;
+        place(cx + Math.cos(angle) * d + Math.cos(t) * r, cy + Math.sin(angle) * d + Math.sin(t) * r);
+      }
+      break;
+    }
     case 'wall': {
       // A line across one side, perpendicular to the way it comes; more rows behind it when it is long.
       const dx = Math.cos(angle);
