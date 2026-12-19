@@ -91,7 +91,8 @@ public/assets/  Art files served as they are (tiles/ for the world map, sprites/
                 sfx/ for sound effects, an .ogg and an .mp3 of each)
 scripts/lpc/    Builds the character sheets (fighters and villagers) from LPC layers (Python + Pillow; see the script's header)
 scripts/ground/ Generates the ground tiles, the scattered details (`decor.png` atlas), the soft patches over the ground and the hut's floor and walls (`build_hut.py`) (Python + Pillow + numpy; our own art, replaceable)
-scripts/sfx/    Generates the first set of sound effects (Python + numpy + ffmpeg; our own sounds, meant to be replaced:
+scripts/sfx/    Builds the first set of sound effects from Kenney's CC0 recordings (sources/) and our own layers
+                (Python + numpy + ffmpeg; dark and heavy, meant to be replaced:
                 drop other files into public/assets/sfx/ or point `config/sounds.ts` at them)
 scripts/village/ Builds the walkable village from LPC packs: map (Tiled JSON), ground tiles, props atlas
                 (Python + Pillow; see the script's header); the art is a first sketch, to be replaced
@@ -260,9 +261,9 @@ weapon, ores and the blacksmith.
       What the game reads from the village map is listed in the header of `scripts/village/build_village.py`;
       other village art works if it keeps to that
 - [ ] Sound effects and music (beta B3). Built early: a first set of our own sound effects for hits per weapon,
-      kills, crits, getting hurt, level-ups, gems (rising in pitch when they come quickly), embers, healing,
+      kills, crits, getting hurt, level-ups, gems, embers, healing,
       chests, the dash and the nova (`scripts/sfx/`, `config/sounds.ts`), a sound volume setting (100% to off,
-      in both menus), and hit feel: bits and a pop of light when an enemy dies, a short freeze (hitstop) and
+      in both menus), and hit feel: dark gore and a puff of ash when an enemy dies, a short freeze (hitstop) and
       shake when an elite dies, on big crits and when you are hit, bigger popping crit numbers (`IMPACT`)
 - [ ] Real art (sprite atlas) instead of placeholders (beta B5)
 - [ ] Seasons with a shared seed (Diablo-style: map resets, village and weapons stay); a season ranking only maybe, later (needs a server)

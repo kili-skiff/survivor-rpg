@@ -401,9 +401,9 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(COLORS.gemBig).fillTriangle(8, 0, 0, 11, 16, 11).fillTriangle(8, 22, 0, 11, 16, 11);
       g.fillStyle(0xf3e8ff).fillTriangle(8, 3, 4, 11, 8, 11);
     });
-    // One bit of a dying enemy, white so it takes the enemy's colour (systems/ImpactFx.ts).
-    make(KILL_BIT_TEXTURE, 6, 6, (g) => {
-      g.fillStyle(0xffffff).fillRoundedRect(0, 0, 6, 6, 1.5);
+    // One bit of gore of a dying enemy: an uneven blot, white so it takes the enemy's colour (systems/ImpactFx.ts).
+    make(KILL_BIT_TEXTURE, 7, 6, (g) => {
+      g.fillStyle(0xffffff).fillEllipse(3.5, 3, 6, 4.5).fillCircle(5, 2, 1.5);
     });
     make('heart', 20, 18, (g) => drawHeart(g, 10, 9, 9, COLORS.heal));
     make('chest', 26, 22, (g) => {

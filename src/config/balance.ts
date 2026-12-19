@@ -316,19 +316,25 @@ export const IMPACT = {
   burstShakeMs: 70,
   burstShake: 0.0018,
   burstShakeGapMs: 160,
-  /** Bits flying out of a dying enemy: how many (more for bigger ones), how far (px) and how long (ms) */
-  killBits: 7,
-  killBitsPerRadius: 0.25,
-  eliteKillBits: 26,
-  killBitSpeed: 190,
-  killBitLifeMs: 420,
-  /** Size of a bit at its start (it shrinks as it flies) */
-  killBitScale: 1.5,
-  /** A soft white pop of light where any enemy dies: its size (scale of the light texture) and time (ms) */
-  killPopScale: 0.32,
-  killPopMs: 140,
-  /** A short flash of light where an elite dies (ms) */
-  eliteFlashMs: 260,
+  /**
+   * Dark gore flying out of a dying enemy, falling to the ground and fading: how many (more for bigger ones),
+   * how fast (px/s), how long (ms) and their size at the start (they shrink as they fly)
+   */
+  killBits: 5,
+  killBitsPerRadius: 0.2,
+  eliteKillBits: 16,
+  killBitSpeed: 95,
+  killBitLifeMs: 520,
+  killBitScale: 1.1,
+  /** A dark puff of smoke and ash where an enemy dies: its size (scale of the light texture), time (ms) and opacity */
+  killPuffScale: 0.42,
+  killPuffMs: 420,
+  killPuffAlpha: 0.45,
+  /** Colour of that puff */
+  killPuffColor: 0x0b0a0f,
+  /** A short, dim glow of embers where an elite dies (ms) */
+  eliteFlashMs: 320,
+  eliteFlashColor: 0xb4532a,
   /** Critical hit numbers: size factor and how long they pop (ms) */
   critNumberScale: 1.45,
   critPopMs: 140,

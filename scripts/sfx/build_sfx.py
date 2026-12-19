@@ -1,10 +1,11 @@
-"""Generates the game's sound effects from scratch: layered noise, tones, filters and a small room.
+"""Builds the game's sound effects: recorded impacts layered with our own noise, tones and a small room.
 
 Usage: python3 scripts/sfx/build_sfx.py
 
-Our own sounds (no third-party audio), a first set meant to be replaced by better ones later. Each sound is
-built from a few layers: a short click or noise transient for the attack, a tone or a filtered noise for the
-body, and a touch of reverb so it sits in a space instead of sounding dry and synthetic.
+A first set meant to be replaced by better ones later. The mood is dark and heavy (see docs/beta.md, Darkest
+Dungeon): dull thuds, flesh, wood and iron, no bright chimes. Recorded layers come from Kenney's "Impact Sounds"
+and "RPG Audio" (CC0, by Kenney Vleugels, kenney.nl), copied into scripts/sfx/sources/; everything else is made
+here, and every sound gets a touch of reverb so it sits in a space.
 
 Output (read by BootScene through config/sounds.ts):
   public/assets/sfx/<name>.ogg   Ogg Vorbis, for most browsers
@@ -21,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 OUT = Path(__file__).resolve().parents[2] / "public" / "assets" / "sfx"
+SOURCES = Path(__file__).resolve().parent / "sources"
 SR = 44100
 rng = np.random.default_rng(7)
 
@@ -134,164 +136,198 @@ def finish(x: np.ndarray, drive: float = 1.0, peak: float = 0.89) -> np.ndarray:
     return x / (np.max(np.abs(x)) + 1e-9) * peak
 
 
+# ---------------------------------------------------------------- recorded sources (CC0, see sources/)
+
+
+def load(name: str) -> np.ndarray:
+    """A recording from scripts/sfx/sources/, as mono floats at SR, with its leading silence cut."""
+    raw = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-i", str(SOURCES / f"{name}.ogg"), "-ac", "1", "-ar", str(SR), "-f", "s16le", "-"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    x = np.frombuffer(raw, dtype="<i2").astype(float) / 32768
+    loud = np.nonzero(np.abs(x) > 0.02 * np.max(np.abs(x)))[0]
+    return x[max(0, loud[0] - 40) :] / (np.max(np.abs(x)) + 1e-9) if len(loud) else x
+
+
+def pitch(x: np.ndarray, rate: float) -> np.ndarray:
+    """Plays `x` faster (rate > 1, higher) or slower (rate < 1, deeper and longer)."""
+    idx = np.arange(0, len(x) - 1, rate)
+    return np.interp(idx, np.arange(len(x)), x)
+
+
+def cut(x: np.ndarray, dur: float, fade: float = 0.03) -> np.ndarray:
+    """The first `dur` seconds of `x`, faded out at the end."""
+    y = x[: int(dur * SR)].copy()
+    f = min(len(y), int(fade * SR))
+    y[-f:] *= np.linspace(1, 0, f)
+    return y
+
+
 # ---------------------------------------------------------------- the sounds
+# Dark and heavy, like the world: dull thuds, flesh and wood, iron; no bright chimes or bleeps.
 
 
 def hit_bolt():
-    """An arcane bolt landing: a bright spark and a short falling zap."""
-    zap = sweep(0.11, 1900, 420, 0.6) * env(0.11, 0.001, 0.03)
-    zap2 = sweep(0.11, 2850, 640, 0.6) * env(0.11, 0.001, 0.02) * 0.3
-    spark = biquad(noise(0.04), "bp", 3800, 1.2) * env(0.04, 0.0005, 0.008) * 1.6
-    thump = sweep(0.07, 260, 120) * env(0.07, 0.001, 0.025) * 0.5
-    return finish(room(mix(zap, zap2, spark, thump), 0.12, 0.6, 0.15), 1.6)
+    """An arcane bolt landing: a dull, dark thump with a short hiss of burnt air."""
+    body = pitch(load("impact_soft_medium_000"), 0.72) * 0.9
+    thrum = sweep(0.14, 240, 70, 0.6) * env(0.14, 0.001, 0.04) * 0.7
+    hiss = biquad(noise(0.08), "bp", 1100, 0.9) * env(0.08, 0.001, 0.02) * 0.35
+    return finish(room(mix(body, thrum, hiss), 0.1, 0.7, 0.15), 1.4)
 
 
 def hit_boomerang():
-    """A wooden thwack: a knock with a hollow body."""
-    knock = biquad(noise(0.05), "bp", 1300, 2.0) * env(0.05, 0.0005, 0.01) * 2
-    body = sweep(0.12, 210, 120) * env(0.12, 0.001, 0.035)
-    hollow = biquad(noise(0.1), "bp", 620, 6.0) * env(0.1, 0.001, 0.03) * 3
-    return finish(room(mix(knock, body, hollow), 0.1, 0.6, 0.12), 1.8)
+    """A heavy wooden blade striking: a hard knock of wood."""
+    knock = pitch(load("impact_wood_heavy_000"), 0.82)
+    punch = pitch(load("impact_punch_medium_001"), 0.9) * 0.45
+    return finish(room(mix(cut(knock, 0.22), cut(punch, 0.18)), 0.08, 0.6, 0.12), 1.3)
 
 
 def hit_blades():
-    """A slash: a fast hiss through a falling filter and a faint metallic ring."""
-    n = 0.14
-    hiss = biquad(noise(n), "bp", np.geomspace(7000, 2600, int(n * SR)), 1.4) * env(n, 0.003, 0.03) * 1.8
-    ring = bell(0.18, 2150, 0.06, ((1, 1), (1.58, 0.6), (2.46, 0.4))) * 0.18
-    tick = biquad(noise(0.02), "hp", 4000) * env(0.02, 0.0003, 0.004)
-    return finish(room(mix(hiss, ring, tick), 0.1, 0.5, 0.12), 1.4)
+    """A blade cutting through: a short, dry slice."""
+    slice_ = cut(pitch(load("knife_slice_2"), 1.05), 0.2, 0.06)
+    thud = pitch(load("impact_soft_medium_001"), 0.8) * 0.35
+    return finish(room(mix(slice_, thud), 0.08, 0.5, 0.1), 1.2)
 
 
 def hit_aura():
-    """Embers biting: a soft crackle of tiny pops in a warm hiss."""
+    """Embers biting: a low, smouldering crackle."""
     n = 0.12
     pops = np.zeros(int(n * SR))
-    for _ in range(9):
+    for _ in range(7):
         i = rng.integers(0, int(0.07 * SR))
         pops[i] += rng.uniform(0.5, 1) * rng.choice([-1, 1])
-    crackle = biquad(pops, "bp", 2600, 1.5) * 6
-    hiss = biquad(noise(n), "bp", 1800, 0.8) * env(n, 0.005, 0.03) * 0.5
+    crackle = biquad(pops, "bp", 1300, 1.2) * 6
+    hiss = biquad(noise(n), "lp", 900) * env(n, 0.005, 0.03) * 0.5
     return finish(mix(crackle, hiss) * env(n, 0.001, 0.05), 1.5)
 
 
 def hit_chain():
-    """An electric crack: a buzzing, flickering arc."""
+    """Lightning striking flesh: a dark, gritty crack with a short buzz."""
     n = 0.2
     t = t_of(n)
-    f = 95 * (1 + 0.15 * rng.standard_normal(len(t)).cumsum() / np.sqrt(np.arange(1, len(t) + 1)))
+    f = 70 * (1 + 0.15 * rng.standard_normal(len(t)).cumsum() / np.sqrt(np.arange(1, len(t) + 1)))
     saw = 2 * ((np.cumsum(f) / SR) % 1) - 1
     flicker = (rng.uniform(0, 1, len(t) // 220 + 1) > 0.35).repeat(220)[: len(t)]
-    arc = biquad(saw * noise(n), "bp", 2400, 0.9) * flicker * env(n, 0.001, 0.06) * 2.5
-    crack = biquad(noise(0.03), "hp", 2500) * env(0.03, 0.0003, 0.006) * 1.5
-    return finish(room(mix(arc, crack), 0.12, 0.5, 0.15), 2.0)
+    arc = biquad(saw * noise(n), "bp", 1400, 0.8) * flicker * env(n, 0.001, 0.05) * 2.5
+    crack = biquad(noise(0.03), "bp", 2200, 0.7) * env(0.03, 0.0003, 0.006) * 1.2
+    thump = sweep(0.1, 160, 60) * env(0.1, 0.001, 0.03) * 0.6
+    return finish(room(mix(arc, crack, thump), 0.12, 0.6, 0.15), 2.0)
 
 
 def hit_burst():
-    """A small blast: a thump and a short roar of noise."""
+    """A small blast: a deep thump and a short roar of noise."""
     n = 0.35
-    roar = biquad(noise(n), "lp", np.geomspace(2600, 300, int(n * SR))) * env(n, 0.002, 0.08) * 1.6
-    thump = sweep(0.2, 130, 45) * env(0.2, 0.001, 0.07)
-    crack = biquad(noise(0.02), "bp", 3000, 1) * env(0.02, 0.0003, 0.005)
-    return finish(room(mix(roar, thump, crack), 0.15, 0.8, 0.25), 1.8)
+    roar = biquad(noise(n), "lp", np.geomspace(1800, 200, int(n * SR))) * env(n, 0.002, 0.08) * 1.4
+    thump = sweep(0.22, 110, 38) * env(0.22, 0.001, 0.08)
+    punch = pitch(load("impact_punch_heavy_001"), 0.6) * 0.6
+    return finish(room(mix(roar, thump, cut(punch, 0.3)), 0.15, 0.8, 0.25), 1.6)
 
 
 def kill():
-    """A creature bursting: a wet pop that falls in pitch, with a short splatter."""
-    pop = sweep(0.14, 460, 85, 0.5) * env(0.14, 0.001, 0.045)
-    splat = biquad(noise(0.11), "bp", np.geomspace(1500, 500, int(0.11 * SR)), 1.6) * env(0.11, 0.002, 0.03) * 1.4
-    tick = biquad(noise(0.015), "hp", 3000) * env(0.015, 0.0003, 0.003) * 0.6
-    return finish(room(mix(pop, splat, tick), 0.12, 0.6, 0.15), 2.2)
+    """A creature going down: a heavy, wet blow into flesh."""
+    blow = pitch(load("impact_punch_heavy_000"), 0.78)
+    wet = pitch(load("impact_soft_heavy_001"), 0.85) * 0.6
+    low = sweep(0.16, 120, 45) * env(0.16, 0.001, 0.05) * 0.5
+    return finish(room(mix(cut(blow, 0.32), cut(wet, 0.3), low), 0.1, 0.7, 0.15), 1.4)
 
 
 def kill_elite():
-    """A big one going down: a heavy boom, a crumbling roar and a dark ringing tail."""
-    n = 0.9
-    boom = sweep(0.55, 95, 32, 0.7) * env(0.55, 0.002, 0.18) * 1.2
-    roar = biquad(noise(n), "lp", np.geomspace(3500, 180, int(n * SR))) * env(n, 0.004, 0.2) * 1.3
-    crack = biquad(noise(0.04), "bp", 2200, 0.8) * env(0.04, 0.0005, 0.01) * 1.5
-    tone = bell(1.0, 146, 0.35, ((1, 1), (2.0, 0.4), (2.97, 0.3))) * 0.35
-    return finish(room(mix(boom, roar, crack, tone), 0.25, 1.2, 0.6), 2.0)
+    """A big one going down: a crushing blow, a deep boom and a dark, rumbling tail."""
+    blow = pitch(load("impact_punch_heavy_002"), 0.55) * 1.1
+    boom = sweep(0.7, 75, 28, 0.7) * env(0.7, 0.002, 0.22) * 1.1
+    roar = biquad(noise(0.9), "lp", np.geomspace(1500, 120, int(0.9 * SR))) * env(0.9, 0.004, 0.22) * 1.1
+    sub = np.sin(2 * np.pi * 41 * t_of(1.0)) * env(1.0, 0.01, 0.35) * 0.4
+    return finish(room(mix(blow, boom, roar, sub), 0.25, 1.3, 0.6), 1.8)
 
 
 def crit():
-    """A critical hit: a sharp metallic strike on top of a solid thump."""
-    ping = bell(0.3, 2600, 0.09, ((1, 1), (1.51, 0.5), (2.32, 0.35))) * 0.55
-    snap = biquad(noise(0.03), "hp", 3500) * env(0.03, 0.0003, 0.005) * 1.4
-    thump = sweep(0.12, 220, 70) * env(0.12, 0.001, 0.04)
-    return finish(room(mix(ping, snap, thump), 0.15, 0.7, 0.2), 1.6)
+    """A critical hit: iron biting deep, a dark clang on a heavy blow."""
+    clang = pitch(load("impact_metal_heavy_000"), 0.68) * 0.7
+    blow = pitch(load("impact_punch_medium_000"), 0.8)
+    return finish(room(mix(cut(clang, 0.35), cut(blow, 0.25)), 0.15, 0.8, 0.2), 1.4)
 
 
 def player_hurt():
-    """The watchman is hit: a dull blow and a short, rough groan of a tone."""
-    blow = sweep(0.2, 150, 55) * env(0.2, 0.001, 0.06) * 1.3
-    crunch = biquad(noise(0.16), "lp", 1400) * env(0.16, 0.001, 0.04) * 1.2
-    groan_t = t_of(0.22)
-    groan_f = 210 * (180 / 210) ** (groan_t / 0.22)
-    groan = np.sign(np.sin(2 * np.pi * np.cumsum(groan_f) / SR)) * 0.25
-    groan = biquad(groan, "lp", 900) * env(0.22, 0.01, 0.07)
-    return finish(room(mix(blow, crunch, groan), 0.12, 0.7, 0.2), 2.4)
+    """The watchman is hit: a hard blow to the body and the thud of leather."""
+    blow = pitch(load("impact_punch_heavy_001"), 0.85)
+    leather = pitch(load("drop_leather"), 0.8) * 0.5
+    low = sweep(0.2, 110, 45) * env(0.2, 0.001, 0.06) * 0.6
+    return finish(room(mix(cut(blow, 0.35), cut(leather, 0.3), low), 0.12, 0.7, 0.2), 1.6)
+
+
+def saw_chord(dur: float, freqs, detune: float = 0.004) -> np.ndarray:
+    """A soft chord of slightly detuned saw waves, for swells and drones."""
+    t = t_of(dur)
+    out = np.zeros_like(t)
+    for f in freqs:
+        for d in (-detune, 0, detune):
+            out += 2 * ((t * f * (1 + d) + rng.uniform(0, 1)) % 1) - 1
+    return out / (3 * len(freqs))
 
 
 def level_up():
-    """A bright rising arpeggio of bells with a shimmer on top."""
-    notes = [523.25, 659.25, 783.99, 1046.5]
-    layers = [delay(bell(0.9, f, 0.35) * (0.8 + 0.1 * i), 0.075 * i) for i, f in enumerate(notes)]
-    shimmer = delay(biquad(noise(0.7), "bp", 7000, 2) * env(0.7, 0.15, 0.2) * 0.25, 0.2)
-    low = sweep(0.5, 130.8, 261.6, 0.3) * env(0.5, 0.02, 0.2) * 0.3
-    return finish(room(mix(*layers, shimmer, low), 0.28, 1.1, 0.6))
+    """Power rising: a dark minor chord that swells open, on a deep boom."""
+    n = 1.4
+    chord = saw_chord(n, [110.0, 130.8, 164.8, 220.0])
+    swell = biquad(chord, "lp", np.geomspace(250, 2600, int(n * SR)), 0.9)
+    shape = np.clip(t_of(n) / 0.45, 0, 1) ** 1.5 * np.exp(-np.maximum(0, t_of(n) - 0.55) / 0.35)
+    boom = sweep(0.6, 80, 35, 0.7) * env(0.6, 0.002, 0.2) * 0.8
+    air = biquad(noise(n), "bp", np.geomspace(400, 3000, int(n * SR)), 0.8) * shape * 0.25
+    return finish(room(mix(swell * shape * 1.4, boom, air), 0.3, 1.3, 0.7), 1.3)
 
 
 def gem():
-    """Picking up experience: a tiny glassy tick (its pitch rises in the game when gems come quickly)."""
-    tone = bell(0.12, 1760, 0.035, ((1, 1), (2.0, 0.35), (3.01, 0.15)))
-    tick = biquad(noise(0.01), "hp", 5000) * env(0.01, 0.0002, 0.002) * 0.4
-    return finish(room(mix(tone, tick), 0.1, 0.4, 0.08))
+    """Picking up experience: a tiny, soft ember pop, felt more than heard."""
+    pop = biquad(noise(0.05), "bp", 1100, 1.5) * env(0.05, 0.0005, 0.008) * 1.5
+    tone = np.sin(2 * np.pi * 520 * t_of(0.07)) * env(0.07, 0.001, 0.018) * 0.5
+    return finish(room(mix(pop, tone), 0.08, 0.4, 0.06))
 
 
 def embers():
-    """Embers caught: a warm double clink."""
-    a = bell(0.25, 1320, 0.07, ((1, 1), (2.4, 0.4), (4.1, 0.15)))
-    b = delay(bell(0.25, 1760, 0.07, ((1, 1), (2.4, 0.4), (4.1, 0.15))) * 0.8, 0.06)
-    return finish(room(mix(a, b), 0.15, 0.6, 0.15))
+    """Embers caught: a handful of coins clinking in a pouch."""
+    return finish(room(cut(pitch(load("handle_coins_2"), 0.9), 0.35, 0.08), 0.1, 0.6, 0.12))
 
 
 def heal():
-    """Health back: two soft, rising tones."""
-    t = t_of(0.35)
-    a = np.sin(2 * np.pi * 587.3 * t) * env(0.35, 0.02, 0.1)
-    b = delay(np.sin(2 * np.pi * 880 * t) * env(0.35, 0.02, 0.12), 0.08)
-    return finish(room(mix(a, b, 0.3 * delay(np.sin(2 * np.pi * 1760 * t) * env(0.35, 0.02, 0.06), 0.08)), 0.25, 0.9, 0.3))
+    """Health back: a warm, low breath of light."""
+    n = 0.7
+    t = t_of(n)
+    warm = (np.sin(2 * np.pi * 196 * t) + 0.6 * np.sin(2 * np.pi * 293.7 * t) + 0.3 * np.sin(2 * np.pi * 392 * t))
+    shape = np.clip(t / 0.18, 0, 1) * np.exp(-np.maximum(0, t - 0.2) / 0.18)
+    breath = biquad(biquad(noise(n), "lp", 900), "bp", 600, 0.7) * shape * 0.3
+    return finish(room(mix(biquad(warm, "lp", 1200) * shape, breath), 0.3, 1.0, 0.4))
 
 
 def chest():
-    """A chest opens: a heavy creak and thud, then a sparkle of falling bells."""
-    thud = sweep(0.25, 120, 50) * env(0.25, 0.002, 0.08)
-    creak_t = t_of(0.2)
-    creak = biquad(np.sign(np.sin(2 * np.pi * np.cumsum(70 + 40 * creak_t / 0.2) / SR)), "bp", 900, 3) * env(0.2, 0.03, 0.08) * 0.8
-    sparkle = [
-        delay(bell(0.6, f, 0.22) * 0.5, 0.18 + 0.055 * i)
-        for i, f in enumerate([2093, 1760, 2349, 1975, 2637, 2217])
-    ]
-    return finish(room(mix(thud, creak, *sparkle), 0.25, 1.0, 0.5))
+    """A chest opens: an iron latch, a creaking lid, coins shifting inside."""
+    latch = pitch(load("metal_latch"), 0.85)
+    creak = delay(pitch(load("creak_1"), 0.8) * 0.8, 0.12)
+    coins = delay(pitch(load("handle_coins"), 0.9) * 0.6, 0.45)
+    thud = delay(sweep(0.25, 110, 45) * env(0.25, 0.002, 0.08) * 0.5, 0.05)
+    return finish(room(mix(latch, creak, cut(coins, 0.7, 0.2), thud), 0.2, 1.0, 0.4))
 
 
 def dash():
-    """Shadow Dash: a quick whoosh of air."""
+    """Shadow Dash: a cloak snapping through the air."""
+    cloak = pitch(load("cloth_1"), 1.15)
     n = 0.24
-    centre = np.concatenate([np.geomspace(500, 2600, int(0.1 * SR)), np.geomspace(2600, 700, int(n * SR) - int(0.1 * SR))])
-    whoosh = biquad(noise(n), "bp", centre, 1.8) * env(n, 0.06, 0.06) * 2
-    return finish(room(whoosh, 0.1, 0.6, 0.12))
+    centre = np.concatenate(
+        [np.geomspace(300, 1400, int(0.1 * SR)), np.geomspace(1400, 400, int(n * SR) - int(0.1 * SR))]
+    )
+    whoosh = biquad(noise(n), "bp", centre, 1.5) * env(n, 0.06, 0.06) * 0.8
+    return finish(room(mix(cut(cloak, 0.4, 0.1), whoosh), 0.1, 0.6, 0.12))
 
 
 def nova():
-    """Frost Nova: a sharp crack of ice, a whoosh outwards and a cold, glittering ring."""
-    crack = biquad(noise(0.05), "hp", 2000) * env(0.05, 0.0005, 0.01) * 1.5
-    n = 0.45
-    whoosh = biquad(noise(n), "bp", np.geomspace(800, 4000, int(n * SR)), 1.2) * env(n, 0.01, 0.12) * 1.2
-    glitter = mix(*[delay(bell(0.6, rng.uniform(3500, 7500), 0.12) * 0.2, rng.uniform(0, 0.25)) for _ in range(10)])
-    low = sweep(0.3, 180, 60) * env(0.3, 0.002, 0.08) * 0.6
-    return finish(room(mix(crack, whoosh, glitter, low), 0.3, 1.1, 0.5), 1.4)
+    """Frost Nova: ice cracking, a cold blast outwards and a low rumble."""
+    crack = biquad(noise(0.05), "bp", 1800, 0.8) * env(0.05, 0.0005, 0.01) * 1.3
+    n = 0.5
+    blast = biquad(noise(n), "bp", np.geomspace(500, 2200, int(n * SR)), 1.0) * env(n, 0.01, 0.13) * 1.1
+    shards = mix(*[delay(bell(0.4, rng.uniform(1600, 2800), 0.06) * 0.08, rng.uniform(0, 0.2)) for _ in range(5)])
+    thud = pitch(load("impact_soft_heavy_000"), 0.6) * 0.7
+    return finish(room(mix(crack, blast, shards, cut(thud, 0.5)), 0.3, 1.2, 0.5), 1.4)
 
 
 SOUNDS = {
