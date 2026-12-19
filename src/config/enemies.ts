@@ -17,7 +17,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     behavior: { kind: 'flutter', sway: 0.55, swayHz: 1.4 },
     flies: true,
     flocks: true,
-    weight: 10,
+    // A bat brings its whole flock, so it is picked less often than a single walker.
+    weight: 4,
   },
   zombie: {
     id: 'zombie',

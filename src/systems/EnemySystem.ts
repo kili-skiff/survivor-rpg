@@ -39,6 +39,7 @@ import {
   memberVelocity,
   newFlock,
   slotPosition,
+  flockGone,
   stepFlock,
   streamFlockSize,
   type Flock,
@@ -354,6 +355,8 @@ export class EnemySystem {
     }
     const def = pickEnemy(runTime, ENEMY_LIST, Math.random, this.ringNumber);
     if (def.flocks) {
+      // Enough flocks in the air: this place stays empty.
+      if (!this.flocks.includes(null)) return;
       const size = streamFlockSize(Math.random);
       this.flockDebt += size - 1;
       this.spawnFlock(x, y, size, runTime, fightTime, def.id);
@@ -652,7 +655,8 @@ export class EnemySystem {
 
   /**
    * Moves every flock. A flock with no bats left is gone; the last bat of a flock flies on alone and
-   * flutters like any single bat.
+   * flutters like any single bat, unless the flock is leaving. A leaving flock out of sight is taken away
+   * quietly.
    */
   private updateFlocks(dt: number, px: number, py: number): void {
     const counts = this.flockCounts;
@@ -661,9 +665,15 @@ export class EnemySystem {
     for (let id = 0; id < this.flocks.length; id++) {
       const f = this.flocks[id];
       if (!f) continue;
-      if (counts[id] <= 1) {
+      if (counts[id] === 0 || flockGone(f, px, py)) {
+        // Flown off out of sight: its bats are taken away quietly (no kill, no drop).
         this.flocks[id] = null;
-        if (counts[id] === 1) for (const e of this.live) if (e.flockId === id) e.flockId = -1;
+        for (const e of this.live) if (e.flockId === id) e.despawn();
+        continue;
+      }
+      if (counts[id] === 1 && !f.leaving) {
+        this.flocks[id] = null;
+        for (const e of this.live) if (e.flockId === id) e.flockId = -1;
         continue;
       }
       stepFlock(f, dt, px, py, Math.random);

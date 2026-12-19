@@ -20,6 +20,14 @@ export interface Flock {
   aimOffset: number;
   /** Within commit distance on the last update: flying straight through */
   committed: boolean;
+  /** Passes left before it leaves */
+  passesLeft: number;
+  /** Only crosses: aims well beside the player and keeps that line for its one pass */
+  crosser: boolean;
+  /** Its passes are done: it flies straight on, out of sight, and is then gone (see `flockGone`) */
+  leaving: boolean;
+  /** Closest it came to the player in this pass (px), Infinity until it is within the pass distance */
+  closest: number;
 }
 
 /** Where a bat holds its place in a flock: along the way it flies (back is negative) and to its side (px) */
@@ -42,7 +50,10 @@ export function angleDiff(a: number, b: number): number {
   return d;
 }
 
-/** A new flock at (x, y), flying toward (tx, ty). */
+/**
+ * A new flock at (x, y), flying toward (tx, ty). Most hunt: they make a few passes through the player. Some
+ * only cross: one pass well beside the player, and then they are gone.
+ */
 export function newFlock(
   x: number,
   y: number,
@@ -51,19 +62,31 @@ export function newFlock(
   rng: Rng,
   p: FlockParams = FLOCK,
 ): Flock {
+  const crosser = rng() < p.crossShare;
+  const side = rng() < 0.5 ? -1 : 1;
   return {
     x,
     y,
     heading: angleTo(x, y, tx, ty),
     turnRate: p.turnRate * (1 - p.turnJitter + rng() * 2 * p.turnJitter),
-    aimOffset: (rng() * 2 - 1) * p.aimOffset,
+    aimOffset: crosser ? side * p.crossOffset * (1 + rng()) : (rng() * 2 - 1) * p.aimOffset,
     committed: false,
+    passesLeft: crosser ? 1 : p.minPasses + Math.floor(rng() * (p.maxPasses - p.minPasses + 1)),
+    crosser,
+    leaving: false,
+    closest: Infinity,
   };
+}
+
+/** A leaving flock that is far enough away to be gone (its bats can be taken away unseen). */
+export function flockGone(f: Flock, px: number, py: number, p: FlockParams = FLOCK): boolean {
+  return f.leaving && Math.hypot(px - f.x, py - f.y) > p.leaveDist;
 }
 
 /**
  * Moves a flock for `dt` seconds toward the player at (px, py). Far away it turns toward the player as fast as
- * it can; close by it flies straight on, so it passes through and has to loop around for the next pass.
+ * it can; close by it flies straight on, so it passes through and has to loop around for the next pass. After
+ * its last pass it no longer turns: it flies off.
  */
 export function stepFlock(
   f: Flock,
@@ -74,10 +97,19 @@ export function stepFlock(
   p: FlockParams = FLOCK,
 ): void {
   const dist = Math.hypot(px - f.x, py - f.y);
+  // A pass is over once it came within the pass distance and is out of it again. A crossing flock never
+  // needs to come that close: its pass is over once the player is behind it.
+  if (dist < p.passDist) f.closest = Math.min(f.closest, dist);
+  const behind = Math.cos(f.heading) * (px - f.x) + Math.sin(f.heading) * (py - f.y) < 0;
+  if ((f.closest < p.passDist && dist >= p.passDist) || (f.crosser && behind)) {
+    f.closest = Infinity;
+    f.passesLeft -= 1;
+    if (f.passesLeft <= 0) f.leaving = true;
+  }
   const committed = dist < p.commitDist;
-  if (f.committed && !committed) f.aimOffset = (rng() * 2 - 1) * p.aimOffset; // a new pass, a new line
+  if (f.committed && !committed && !f.crosser) f.aimOffset = (rng() * 2 - 1) * p.aimOffset; // a new pass, a new line
   f.committed = committed;
-  if (!committed) {
+  if (!committed && !f.leaving) {
     // Aim a little beside the player, square to the line toward them.
     const toward = angleTo(f.x, f.y, px, py);
     const ax = px - Math.sin(toward) * f.aimOffset;

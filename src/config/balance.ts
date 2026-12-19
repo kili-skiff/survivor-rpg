@@ -307,6 +307,21 @@ export const FLOCK = {
   turnJitter: 0.2,
   /** Within this distance of the player a flock flies straight on: it commits to its pass */
   commitDist: 120,
+  /**
+   * A pass counts once the flock came this close (px) and is flying away again. After its passes a flock
+   * leaves: it flies straight on and is gone once `leaveDist` from the player (px).
+   */
+  passDist: 220,
+  leaveDist: 700,
+  /** A hunting flock makes between these many passes before it leaves */
+  minPasses: 1,
+  maxPasses: 3,
+  /**
+   * Share of flocks that only cross: one pass well beside the player (`crossOffset`, px, up to twice that),
+   * and then they are gone
+   */
+  crossShare: 0.35,
+  crossOffset: 110,
   /** It aims this far beside the player (px, up to), so a pass grazes instead of always hitting the centre */
   aimOffset: 40,
   /** How strongly a bat pulls back to its place in the formation (per second) */
@@ -319,6 +334,6 @@ export const FLOCK = {
   /** In the normal stream, a bat comes with this many more (a small flock of 3 to 5) */
   streamMin: 3,
   streamMax: 5,
-  /** At most this many flocks at once; more bats then come alone */
-  maxFlocks: 10,
+  /** At most this many flocks at once; while that many fly, the stream brings other enemies instead of bats */
+  maxFlocks: 3,
 } as const;

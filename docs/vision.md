@@ -290,7 +290,8 @@ Ideas collected so far (nothing decided beyond the "wanted" list):
   pass over the crowd, the ghoul is a pouncer (runs up, crouches over a landing circle
   that follows you until just before the jump, leaps in an arc and lands stunned; all ghouls share a
   cooldown, so pounces come one after another with breathers, `CHARGE_COOLDOWN_MS`),
-  bats come in flocks that sweep through the player in formation and loop back for the next pass (`logic/flock.ts`;
+  bats come in flocks that sweep through the player in formation and loop back for the next pass, then fly off
+  after a few passes, while some only cross the screen once (`logic/flock.ts`; at most 3 flocks at once;
   a "bats" surge brings one big flock from a side; the last bat of a flock zigzags on its own),
   the zombie and the colossus still chase straight. A type can be limited to rings (`minRing`). The
   flank behaviour (arc, aiming ahead) exists in the code but no type uses it yet. Still to do: a charger

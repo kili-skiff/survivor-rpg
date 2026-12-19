@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FLOCK } from '../config/balance';
 import {
   angleDiff,
+  flockGone,
   formationSlot,
   memberVelocity,
   newFlock,
@@ -12,7 +13,14 @@ import {
 } from './flock';
 
 const fixed = (v: number) => () => v;
-const steady: FlockParams = { ...FLOCK, turnJitter: 0, aimOffset: 0 };
+const steady: FlockParams = {
+  ...FLOCK,
+  turnJitter: 0,
+  aimOffset: 0,
+  crossShare: 0,
+  minPasses: 99,
+  maxPasses: 99,
+};
 
 describe('angleDiff', () => {
   it('takes the shortest way round', () => {
@@ -67,6 +75,45 @@ describe('a flock', () => {
     const f = newFlock(0, 0, 1000, 0, fixed(0.5), steady);
     stepFlock(f, 0.5, 1000, 0, fixed(0.5), steady);
     expect(f.x).toBeCloseTo(steady.speed * 0.5);
+  });
+});
+
+describe('leaving', () => {
+  it('a hunting flock leaves after its passes', () => {
+    const params = { ...steady, minPasses: 2, maxPasses: 2 };
+    const f = newFlock(-500, 0, 0, 0, fixed(0.5), params);
+    let passes = 0;
+    let wasClose = false;
+    let gone = false;
+    for (let t = 0; t < 30 && !gone; t += 1 / 60) {
+      stepFlock(f, 1 / 60, 0, 0, fixed(0.5), params);
+      const close = Math.hypot(f.x, f.y) < 30;
+      if (close && !wasClose) passes++;
+      wasClose = close;
+      gone = flockGone(f, 0, 0, params);
+    }
+    expect(gone).toBe(true);
+    expect(passes).toBe(2);
+  });
+
+  it('a crossing flock passes once, well beside the player, and is gone', () => {
+    const params = { ...steady, crossShare: 1 };
+    const f = newFlock(-500, 0, 0, 0, fixed(0.2), params);
+    expect(f.crosser).toBe(true);
+    let closest = Infinity;
+    let gone = false;
+    for (let t = 0; t < 20 && !gone; t += 1 / 60) {
+      stepFlock(f, 1 / 60, 0, 0, fixed(0.2), params);
+      closest = Math.min(closest, Math.hypot(f.x, f.y));
+      gone = flockGone(f, 0, 0, params);
+    }
+    expect(gone).toBe(true);
+    expect(closest).toBeGreaterThan(params.commitDist * 0.5);
+  });
+
+  it('only a leaving flock can be gone', () => {
+    const f = newFlock(-5000, 0, 0, 0, fixed(0.5), steady);
+    expect(flockGone(f, 0, 0, steady)).toBe(false);
   });
 });
 
