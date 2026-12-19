@@ -44,7 +44,10 @@ export interface DirectorParams {
   minHeadingSpeed: number;
   spawnMargin: number;
   recycleMargin: number;
-  recycleSpread: number;
+  recycleSideMin: number;
+  recycleSideMax: number;
+  recycleAppearMargin: number;
+  recyclePerSec: number;
   recycleGraceSec: number;
   wallSpacing: number;
   wallMax: number;
@@ -91,11 +94,21 @@ export const DIRECTOR: DirectorParams = {
   /** Scattered enemies and enemies coming from one side appear this far outside the edge of the view (px) */
   spawnMargin: 40,
   /**
-   * An enemy further than this outside the edge of the view (px) is moved ahead of the player, spread
-   * over this angle (radians, total). It thins out the tail of enemies that fell behind.
+   * An enemy that fell behind, further than this outside the edge of the view (px), is moved back in
+   * front of the player. It thins out the tail of enemies that fell behind.
    */
-  recycleMargin: 60,
-  recycleSpread: 2.6,
+  recycleMargin: 160,
+  /**
+   * It comes back from a flank, never straight ahead: between these angles (radians) left or right of
+   * where the player is heading (about 40° to 100°), so it closes in from the side instead of popping up
+   * in the player's path.
+   */
+  recycleSideMin: 0.7,
+  recycleSideMax: 1.75,
+  /** It appears this far outside the edge of the view (px), a little further than a fresh spawn */
+  recycleAppearMargin: 90,
+  /** At most this many enemies are moved per second, so a whole crowd never lands in front at once */
+  recyclePerSec: 6,
   /**
    * Freshly placed enemies are left alone this long (s), so rings and the far ends of a wall (they are
    * placed on a circle, further out than the edge of the view) are not moved away before they arrive.
